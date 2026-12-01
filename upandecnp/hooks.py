@@ -8,7 +8,9 @@ app_license = "mit"
 # Apps
 # ------------------
 
-# required_apps = []
+# A lego piece for production: it reads production's farms, units, sections and varieties, and production
+# links to it when it is installed (upande_production.api.production.get_bootstrap).
+required_apps = ["upande_production"]
 
 # Each item in the list will be shown as an app in the apps page
 # add_to_apps_screen = [
@@ -117,8 +119,8 @@ before_uninstall = "upandecnp.uninstall.before_uninstall"
 # -----------
 # Permissions evaluated in scripted ways
 
-# Farm Block and Section are deliberately absent from both hooks below, as is
-# Material Request.
+# Farms, sections and blocks are production's (Farm, Production Unit) and are deliberately absent from
+# both hooks below, as is Material Request.
 #
 # Those two are master data - the names, areas and tree counts of places - and
 # other apps link to them: Bed and Warehouse Section in Upande Core (Bed alone
@@ -145,11 +147,9 @@ permission_query_conditions = {
     "Block Fertilizer Plan": "upandecnp.upandecnp.utils.farm_permissions.block_fertilizer_plan_query",
     "Fertilizer Budget": "upandecnp.upandecnp.utils.farm_permissions.fertilizer_budget_query",
     "Fertilizer Application": "upandecnp.upandecnp.utils.farm_permissions.fertilizer_application_query",
-    "Production Calendar": "upandecnp.upandecnp.utils.farm_permissions.production_calendar_query",
+    "Nutrition Calendar": "upandecnp.upandecnp.utils.farm_permissions.production_calendar_query",
     "Leaf Analysis": "upandecnp.upandecnp.utils.farm_permissions.leaf_analysis_query",
-    "Field Attendance": "upandecnp.upandecnp.utils.farm_permissions.field_attendance_query",
     "Fertilizer Store Request": "upandecnp.upandecnp.utils.farm_permissions.fertilizer_store_request_query",
-    "CNP Farm": "upandecnp.upandecnp.utils.farm_permissions.cnp_farm_query",
 }
 
 has_permission = {
@@ -157,11 +157,9 @@ has_permission = {
     "Block Fertilizer Plan": "upandecnp.upandecnp.utils.farm_permissions.has_farm_permission",
     "Fertilizer Budget": "upandecnp.upandecnp.utils.farm_permissions.has_farm_permission",
     "Fertilizer Application": "upandecnp.upandecnp.utils.farm_permissions.has_farm_permission",
-    "Production Calendar": "upandecnp.upandecnp.utils.farm_permissions.has_farm_permission",
+    "Nutrition Calendar": "upandecnp.upandecnp.utils.farm_permissions.has_farm_permission",
     "Leaf Analysis": "upandecnp.upandecnp.utils.farm_permissions.has_farm_permission",
-    "Field Attendance": "upandecnp.upandecnp.utils.farm_permissions.has_farm_permission",
     "Fertilizer Store Request": "upandecnp.upandecnp.utils.farm_permissions.has_farm_permission",
-    "CNP Farm": "upandecnp.upandecnp.utils.farm_permissions.has_farm_permission",
 }
 
 # DocType Class
@@ -208,31 +206,20 @@ doc_events = {
             "upandecnp.upandecnp.utils.farm_scope.set_company_from_farm",
         ]
     },
-    "Farm Block": {
-        "validate": "upandecnp.upandecnp.utils.farm_scope.set_company_from_farm"
-    },
     "Fertilizer Programme": {
         "validate": "upandecnp.upandecnp.utils.farm_scope.set_company_from_farm"
     },
     "Leaf Analysis": {
         "validate": "upandecnp.upandecnp.utils.farm_scope.set_company_from_farm"
     },
-    "Production Calendar": {
-        "validate": "upandecnp.upandecnp.utils.farm_scope.set_company_from_farm"
-    },
-    "Section": {
+    "Nutrition Calendar": {
         "validate": "upandecnp.upandecnp.utils.farm_scope.set_company_from_farm"
     },
 }
 
-# Runs on every `bench migrate`, not just once (unlike patches.txt) - the
-# Lokitela demo/master data has been observed to get wiped by some deploy
-# paths, so this needs to self-heal on every deploy, not just the first one
-# after it's introduced. The function itself is idempotent (checks-before-
-# create for everything except Farm Block field values, which are always
-# re-applied since those are exactly what's been observed to get zeroed).
+# Runs on every `bench migrate`. No data is seeded here (or anywhere in code): farms, units and varieties
+# are production's, and each site enters its own profiles, calendars and analyses.
 after_migrate = [
-    "upandecnp.patches.seed_lokitela_demo_data.execute",
     # The approval chain has one transition per farm, so it is rebuilt rather
     # than frozen into a fixture - a farm added later gets its manager step
     # without a release.

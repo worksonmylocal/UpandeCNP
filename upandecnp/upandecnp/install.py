@@ -7,26 +7,8 @@ def after_install():
     create_correction_support()
     create_employee_custom_fields()
     set_site_config()
-    seed_crop_data()
-    seed_demo_data()
     frappe.db.commit()
     print("UpandeCNP: post-install setup complete.")
-
-
-def seed_crop_data():
-    """Patches don't run on a fresh `bench install-app` (only on `bench
-    migrate` for sites that already had the app) - call the same seed
-    function directly so it also runs on a brand new site."""
-    from upandecnp.patches.seed_lokitela_crop_data import execute as seed_crop
-    seed_crop()
-
-
-def seed_demo_data():
-    """Same reasoning as seed_crop_data() - restores the Lokitela demo
-    master data (CNP Farm, Sections, Farm Block linkage, Production
-    Calendar, Leaf Analysis) on a fresh install too, not just on migrate."""
-    from upandecnp.patches.seed_lokitela_demo_data import execute as seed_demo
-    seed_demo()
 
 
 def create_roles():
@@ -58,8 +40,9 @@ def create_roles():
     both: "CNP Agronomist" to get in, "<Farm> Agronomist" to be scoped.
     Onboarding a new farm still needs no code change, only a matching Role.
     """
-    roles = ["Field Worker", "Storekeeper", "CNP Agronomist",
-             "CNP Farm Manager", "Lokitela Agronomist", "Endebess Agronomist"]
+    # The per-farm "<Farm> Agronomist" roles are made from the settings' Farms table
+    # (Crop Nutrition Planning Settings.on_update), never named here.
+    roles = ["Field Worker", "Storekeeper", "CNP Agronomist", "CNP Farm Manager"]
     for role_name in roles:
         if not frappe.db.exists("Role", role_name):
             frappe.get_doc({
@@ -150,7 +133,7 @@ def create_employee_custom_fields():
             "fieldname": block_fieldname,
             "label": "Assigned Block (UpandeCNP)",
             "fieldtype": "Link",
-            "options": "Farm Block",
+            "options": "Production Unit",
             "insert_after": "custom_field_supervisor",
         }).insert(ignore_permissions=True)
         print("UpandeCNP: created Employee custom_assigned_block field")

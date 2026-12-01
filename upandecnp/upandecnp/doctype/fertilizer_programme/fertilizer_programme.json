@@ -35,9 +35,7 @@
   "leaf_warning",
   "programme_lines",
   "section_break_approval",
-  "approved_by_elvis_koskey",
-  "approved_by_bramuel",
-  "approved_by_richard_collins"
+  "signoffs"
  ],
  "fields": [
   {
@@ -66,7 +64,7 @@
    "fieldtype": "Link",
    "in_list_view": 1,
    "label": "Farm",
-   "options": "CNP Farm",
+   "options": "Farm",
    "reqd": 1
   },
   {
@@ -84,7 +82,8 @@
    "fieldtype": "Link",
    "label": "Section",
    "mandatory_depends_on": "eval:doc.scope_type=='Section'",
-   "options": "Section"
+   "options": "Production Unit",
+   "link_filters": "[[\"Production Unit\",\"is_group\",\"=\",1]]"
   },
   {
    "depends_on": "eval:doc.scope_type=='Block'",
@@ -92,7 +91,8 @@
    "fieldtype": "Link",
    "label": "Block",
    "mandatory_depends_on": "eval:doc.scope_type=='Block'",
-   "options": "Farm Block"
+   "options": "Production Unit",
+   "link_filters": "[[\"Production Unit\",\"is_group\",\"=\",0]]"
   },
   {
    "fieldname": "company",
@@ -105,8 +105,8 @@
    "fieldname": "crop",
    "fieldtype": "Link",
    "in_list_view": 1,
-   "label": "Crop",
-   "options": "Crop",
+   "label": "Nutrition Profile",
+   "options": "Nutrition Profile",
    "reqd": 1
   },
   {
@@ -142,28 +142,18 @@
    "label": "Approval"
   },
   {
-   "default": "0",
-   "fieldname": "approved_by_elvis_koskey",
-   "fieldtype": "Check",
-   "label": "Elvis Koskey (General Manager)"
-  },
-  {
-   "default": "0",
-   "fieldname": "approved_by_bramuel",
-   "fieldtype": "Check",
-   "label": "Bramuel (Farm Manager)"
-  },
-  {
-   "default": "0",
-   "fieldname": "approved_by_richard_collins",
-   "fieldtype": "Check",
-   "label": "Richard Collins (Consultant)"
+   "fieldname": "signoffs",
+   "fieldtype": "Table",
+   "label": "Sign-off",
+   "options": "Fertilizer Programme Signoff",
+   "allow_on_submit": 0,
+   "description": "Filled from Crop Nutrition Planning Settings. Every row must be signed before submitting."
   },
   {
    "fieldname": "production_calendar",
    "fieldtype": "Link",
-   "label": "Production Calendar",
-   "options": "Production Calendar",
+   "label": "Nutrition Calendar",
+   "options": "Nutrition Calendar",
    "mandatory_depends_on": "eval:doc.programme_type!='Micro'"
   },
   {
@@ -263,7 +253,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-10-15 15:00:00.000000",
+ "modified": "2026-12-01 12:24:23.356588",
  "modified_by": "Administrator",
  "module": "UpandeCNP",
  "name": "Fertilizer Programme",

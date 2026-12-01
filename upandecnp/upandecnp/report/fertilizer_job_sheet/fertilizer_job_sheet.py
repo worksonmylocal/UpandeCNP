@@ -18,10 +18,10 @@ def execute(filters=None):
 
 def get_columns():
     return [
-        {"label": "Section",       "fieldname": "section",              "fieldtype": "Link",  "options": "Section",    "width": 220},
+        {"label": "Section",       "fieldname": "section",              "fieldtype": "Link",  "options": "Production Unit",    "width": 220},
         {"label": "Product",       "fieldname": "fertilizer_product",   "fieldtype": "Link",  "options": "Item",       "width": 100},
         {"label": "Month",         "fieldname": "application_month",    "fieldtype": "Data",  "width": 100},
-        {"label": "Block",         "fieldname": "block",                "fieldtype": "Link",  "options": "Farm Block", "width": 120},
+        {"label": "Block",         "fieldname": "block",                "fieldtype": "Link",  "options": "Production Unit", "width": 120},
         {"label": "Rate (Kg/Ha)",  "fieldname": "application_rate_kg_ha","fieldtype": "Float", "width": 100},
         {"label": "Total Kg",      "fieldname": "total_kg_required",    "fieldtype": "Float", "width": 100},
         {"label": "Tree Count",    "fieldname": "tree_count",           "fieldtype": "Int",   "width": 90},

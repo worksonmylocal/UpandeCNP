@@ -1,5 +1,6 @@
 import frappe
 from frappe.utils import flt
+from upandecnp.upandecnp import production
 import math
 from upandecnp.upandecnp.utils.product_labels import label_products
 
@@ -26,7 +27,7 @@ def get_data(filters):
         frappe.throw("Please select a Fertilizer Programme")
 
     programme = frappe.get_doc("Fertilizer Programme", programme_name)
-    warehouse = frappe.db.get_value("CNP Farm", programme.farm, "warehouse") if programme.farm else None
+    warehouse = production.farm_warehouse(programme.farm)
     bag_sizes = get_bag_sizes(programme.crop)
 
     # Aggregate requirements per product
@@ -70,7 +71,7 @@ def get_bag_sizes(crop):
         return {}
     rows = frappe.get_all(
         "Crop Nutrient Rule",
-        filters={"parent": crop, "parenttype": "Crop"},
+        filters={"parent": crop, "parenttype": "Nutrition Profile"},
         fields=["fertilizer_product", "bag_weight_kg"],
     )
     return {r.fertilizer_product: flt(r.bag_weight_kg) for r in rows if r.bag_weight_kg}

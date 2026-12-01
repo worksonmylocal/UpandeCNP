@@ -11,7 +11,7 @@ frappe.query_reports["Fertilizer Job Sheet"] = {
             fieldname: "section",
             label: "Section",
             fieldtype: "Link",
-            options: "Section"
+            options: "Production Unit"
         },
         {
             fieldname: "fertilizer_product",

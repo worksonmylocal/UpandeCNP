@@ -3,7 +3,7 @@
 A supervisor cannot edit a submitted record, and should not be able to: the
 Application has moved stock and the store request is in somebody's queue. What
 they can do is ask. The request carries the new quantity and why; only a
-person holding the "CNP Correction Approver" role (Bramuel) can decide it.
+person holding the "CNP Correction Approver" role can decide it.
 
 Approved, the original is cancelled and a replacement is created in its
 place, tagged as corrected and linked back to the request - so the record of

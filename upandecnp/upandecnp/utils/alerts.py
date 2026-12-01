@@ -5,6 +5,7 @@ Run via the Frappe scheduler (daily), once per active Farm.
 
 import frappe
 from frappe.utils import today, getdate, date_diff, flt
+from upandecnp.upandecnp import production
 
 MONTHS = ["January", "February", "March", "April", "May", "June",
           "July", "August", "September", "October", "November", "December"]
@@ -18,7 +19,7 @@ def get_settings():
 
 
 def get_active_farms():
-    return frappe.get_all("CNP Farm", filters={"is_active": 1}, fields=["name", "farm_manager", "warehouse"])
+    return production.active_farms()
 
 
 def get_recipient(farm_manager):

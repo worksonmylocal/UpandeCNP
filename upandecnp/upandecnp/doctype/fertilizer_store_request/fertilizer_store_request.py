@@ -1,6 +1,7 @@
 import frappe
 from frappe.model.document import Document
 from frappe.utils import flt
+from upandecnp.upandecnp import production
 
 
 class FertilizerStoreRequest(Document):
@@ -31,7 +32,7 @@ class FertilizerStoreRequest(Document):
                     self.quantity_requested_kg = flt(plan.total_kg_required)
 
     def issue_stock(self):
-        warehouse = frappe.db.get_value("CNP Farm", self.farm, "warehouse") if self.farm else None
+        warehouse = production.farm_warehouse(self.farm)
 
         se = frappe.get_doc({
             "doctype": "Stock Entry",

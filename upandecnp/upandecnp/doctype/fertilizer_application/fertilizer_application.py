@@ -1,6 +1,7 @@
 import frappe
 from frappe.model.document import Document
 from frappe.utils import flt
+from upandecnp.upandecnp import production
 
 
 class FertilizerApplication(Document):
@@ -58,7 +59,7 @@ class FertilizerApplication(Document):
         )
 
     def get_fertilizer_warehouse(self):
-        warehouse = frappe.db.get_value("CNP Farm", self.farm, "warehouse") if self.farm else None
+        warehouse = production.farm_warehouse(self.farm)
         if not warehouse:
             warehouse = frappe.db.get_single_value("Stock Settings", "default_warehouse")
         return warehouse
@@ -83,15 +84,15 @@ class FertilizerApplication(Document):
             return
 
         warehouse = self.get_fertilizer_warehouse()
-        cost_center = frappe.db.get_value("Farm Block", self.block, "cost_center") if self.block else None
+        cost_center = frappe.db.get_value("Production Unit", self.block, "cost_center") if self.block else None
 
         se = frappe.get_doc({
             "doctype": "Stock Entry",
             "stock_entry_type": "Material Issue",
             "purpose": "Material Issue",
             # Without this the Stock Entry falls back to the site's global
-            # default company (Kaitet Group), while the block's cost centre
-            # belongs to the farm's company (Kaitet Ltd.) - and the entry is
+            # default company (a group company), while the block's cost centre
+            # belongs to the farm's company - and the entry is
             # rejected for a cost centre that "does not belong to the company".
             # This is why recording an application has never once succeeded.
             "company": self.company,
@@ -121,7 +122,7 @@ class FertilizerApplication(Document):
         if not self.planned_quantity_kg:
             return
 
-        farm_manager = frappe.db.get_value("CNP Farm", self.farm, "farm_manager") if self.farm else None
+        farm_manager = production.farm_manager(self.farm)
         if not farm_manager:
             return
         recipient = frappe.db.get_value("User", farm_manager, "email") or farm_manager

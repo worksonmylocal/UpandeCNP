@@ -20,7 +20,7 @@ def execute(filters=None):
 
 def get_columns():
     return [
-        {"label": "Section",        "fieldname": "section",       "fieldtype": "Link",  "options": "Section", "width": 220},
+        {"label": "Section",        "fieldname": "section",       "fieldtype": "Link",  "options": "Production Unit", "width": 220},
         {"label": "Product",        "fieldname": "product",       "fieldtype": "Link",  "options": "Item",    "width": 120},
         {"label": "Month",          "fieldname": "month",         "fieldtype": "Data",  "width": 100},
         {"label": "Blocks",         "fieldname": "block_count",   "fieldtype": "Int",   "width": 80},

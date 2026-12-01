@@ -1,6 +1,7 @@
 import frappe
 from frappe.model.document import Document
 from frappe.utils import flt
+from upandecnp.upandecnp import production
 
 from upandecnp.upandecnp.utils.farm_permissions import resolve_farm_scope
 
@@ -8,6 +9,8 @@ from upandecnp.upandecnp.utils.farm_permissions import resolve_farm_scope
 class FertilizerProgramme(Document):
 
 	def validate(self):
+		if self.docstatus == 0:
+			self.set_signoffs()
 		self.validate_micro()
 		self.validate_period()
 		self.validate_scope()
@@ -18,20 +21,18 @@ class FertilizerProgramme(Document):
 		self.require_sign_off()
 		self.require_product_choices()
 
+	def set_signoffs(self):
+		"""The people who must sign, from Crop Nutrition Planning Settings (programme_approvers). Rows already
+		there keep their signature; approvers added to the settings are added; none are named in code."""
+		have = {r.approver for r in self.get("signoffs") or []}
+		for a in frappe.get_single("Crop Nutrition Planning Settings").get("programme_approvers") or []:
+			if a.approver and a.approver not in have:
+				self.append("signoffs", {"approver": a.approver, "title": a.title})
+
 	def require_sign_off(self):
-		"""The approval chain below is the generated-Workflow one, which stays
-		off until a farm actually asks for a consultant/farm-manager review.
-		Day to day, the only gate on submitting is this: Elvis Koskey, Bramuel
-		and Richard Collins all have to tick their own box first - a plain
-		sign-off, not a workflow, because nobody asked for one of those
-		either."""
-		missing = []
-		if not self.approved_by_elvis_koskey:
-			missing.append("Elvis Koskey")
-		if not self.approved_by_bramuel:
-			missing.append("Bramuel")
-		if not self.approved_by_richard_collins:
-			missing.append("Richard Collins")
+		"""The only gate on submitting day to day (the generated approval Workflow stays off until a farm asks
+		for it): every sign-off row signed by its own approver."""
+		missing = [f"{r.title or ''} ({r.approver})".strip() for r in self.get("signoffs") or [] if not r.signed]
 		if missing:
 			frappe.throw(
 				"Waiting on sign-off from: <b>" + "</b>, <b>".join(missing) + "</b> "
@@ -120,11 +121,11 @@ class FertilizerProgramme(Document):
 		keep a stale section or block it no longer scopes to."""
 		if self.scope_type == "Section":
 			self.scope_block = None
-			if self.scope_section and frappe.db.get_value("Section", self.scope_section, "farm") != self.farm:
+			if self.scope_section and production.farm_of(self.scope_section) != self.farm:
 				frappe.throw("That Section does not belong to this programme's Farm.")
 		elif self.scope_type == "Block":
 			self.scope_section = None
-			if self.scope_block and frappe.db.get_value("Farm Block", self.scope_block, "farm") != self.farm:
+			if self.scope_block and production.farm_of(self.scope_block) != self.farm:
 				frappe.throw("That Block does not belong to this programme's Farm.")
 		else:
 			self.scope_section = None
@@ -180,7 +181,7 @@ class FertilizerProgramme(Document):
 
 	@frappe.whitelist()
 	def pull_blocks_from_farm(self):
-		"""Populate block_yield_data from the Farm Blocks this programme is
+		"""Populate block_yield_data from the blocks (Production Units) this programme is
 		scoped to - the single source of truth for area/tree_count/yield/
 		section, replacing manual re-entry.
 
@@ -197,21 +198,17 @@ class FertilizerProgramme(Document):
 			frappe.throw("Please set the Farm first.")
 		resolve_farm_scope(frappe.session.user, self.farm)
 
-		filters = {"farm": self.farm}
+		section, names = None, None
 		if self.scope_type == "Section":
 			if not self.scope_section:
 				frappe.throw("Please choose a Section first.")
-			filters["section"] = self.scope_section
+			section = self.scope_section
 		elif self.scope_type == "Block":
 			if not self.scope_block:
 				frappe.throw("Please choose a Block first.")
-			filters["name"] = self.scope_block
+			names = [self.scope_block]
 
-		blocks = frappe.get_all(
-			"Farm Block",
-			filters=filters,
-			fields=["name", "section", "area_ha", "tree_count", "previous_year_yield_kg_ha"],
-		)
+		blocks = production.blocks(farm=self.farm, section=section, names=names)
 
 		self.set("block_yield_data", [])
 		for block in blocks:
@@ -271,7 +268,8 @@ class FertilizerProgramme(Document):
 		create_material_requests_for_programme(self.name)
 
 	def get_tree_count(self, block_name):
-		return frappe.db.get_value("Farm Block", block_name, "tree_count") or 0
+		b = production.block(block_name)
+		return (b.tree_count if b else 0) or 0
 
 	def cancel_block_fertilizer_plans(self):
 		plans = frappe.get_all(

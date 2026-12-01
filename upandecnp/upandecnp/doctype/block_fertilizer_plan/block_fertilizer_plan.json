@@ -72,14 +72,15 @@
    "fieldtype": "Link",
    "in_list_view": 1,
    "label": "Block",
-   "options": "Farm Block",
-   "reqd": 1
+   "options": "Production Unit",
+   "reqd": 1,
+   "link_filters": "[[\"Production Unit\",\"is_group\",\"=\",0]]"
   },
   {
    "fieldname": "farm",
    "fieldtype": "Link",
    "label": "Farm",
-   "options": "CNP Farm",
+   "options": "Farm",
    "read_only": 1
   },
   {
@@ -94,8 +95,9 @@
    "fieldtype": "Link",
    "in_list_view": 1,
    "label": "Section",
-   "options": "Section",
-   "read_only": 1
+   "options": "Production Unit",
+   "read_only": 1,
+   "link_filters": "[[\"Production Unit\",\"is_group\",\"=\",1]]"
   },
   {
    "allow_on_submit": 1,
@@ -193,7 +195,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-10-02 20:00:00.000000",
+ "modified": "2026-12-01 12:21:13.258607",
  "modified_by": "Administrator",
  "module": "UpandeCNP",
  "name": "Block Fertilizer Plan",

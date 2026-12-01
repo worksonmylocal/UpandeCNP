@@ -19,7 +19,7 @@ Algorithm (per the agronomist's spec, reproduced exactly):
   4. Nutrients with more than one source (rows sharing a nutrient_source_group,
      e.g. MOP and K2SO4 for potassium) are both computed in full and both feed
      into programme_lines - which one supplies a given round is decided by the
-     Production Calendar's Potassium Schedule, not by picking one up front.
+     Nutrition Calendar's Potassium Schedule, not by picking one up front.
   5. Annual per-block totals are split across months using the Production
      Calendar's Fertilizer Schedule - keyed by nutrient (N, P, Ca, ...), not
      by Item, so swapping which Item fulfils a rule never touches the split.
@@ -37,6 +37,7 @@ Algorithm (per the agronomist's spec, reproduced exactly):
 
 import frappe
 from frappe.utils import cint, flt
+from upandecnp.upandecnp import production
 
 from upandecnp.upandecnp.utils.rounding import round_half_up
 
@@ -244,7 +245,7 @@ def apply_monthly_schedule(annual_lines, calendar_doc, allowed_months=None):
 		if not schedule:
 			frappe.throw(
 				f"No monthly application schedule configured for {line['fertilizer_product']} "
-				f"on Production Calendar {calendar_doc.name}."
+				f"on Nutrition Calendar {calendar_doc.name}."
 			)
 		for month, fraction in schedule:
 			if allowed is not None and month not in allowed:
@@ -303,8 +304,8 @@ def calculate_programme(programme_name):
 			"calculating. Use the Choose button on each Product Selections row."
 		)
 
-	crop_doc = frappe.get_doc("Crop", programme.crop)
-	calendar_doc = frappe.get_doc("Production Calendar", programme.production_calendar)
+	crop_doc = frappe.get_doc("Nutrition Profile", programme.crop)
+	calendar_doc = frappe.get_doc("Nutrition Calendar", programme.production_calendar)
 	norms = {
 		n.nutrient: n
 		for n in frappe.get_all(
@@ -408,7 +409,7 @@ def update_product_requirements(programme, monthly_lines):
 
 def farm_warehouse(farm):
 	"""The store a farm's fertilizer is issued from, or None if it has none set."""
-	return frappe.db.get_value("CNP Farm", farm, "warehouse") if farm else None
+	return production.farm_warehouse(farm)
 
 
 def get_stock(item_code, warehouse=None):
@@ -416,7 +417,7 @@ def get_stock(item_code, warehouse=None):
 
 	Applications issue from the farm's own store, so that is the number that
 	says whether a programme can actually be carried out. Summing every
-	warehouse on the site answers a different question: Lokitela's store holds
+	warehouse on the site answers a different question: one farm's store holds
 	97 kg of MOP while the site as a whole holds thousands, and "covered" on
 	the strength of another farm's shelves is how an application ends up
 	failing at the point of issue. With no warehouse (a farm that has none

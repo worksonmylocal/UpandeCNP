@@ -22,8 +22,8 @@
    "fieldname": "crop",
    "fieldtype": "Link",
    "in_list_view": 1,
-   "label": "Crop",
-   "options": "Crop",
+   "label": "Nutrition Profile",
+   "options": "Nutrition Profile",
    "reqd": 1
   },
   {
@@ -65,7 +65,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-02 20:00:00.000000",
+ "modified": "2026-12-01 12:21:13.258607",
  "modified_by": "Administrator",
  "module": "UpandeCNP",
  "name": "Leaf Analysis Norm",

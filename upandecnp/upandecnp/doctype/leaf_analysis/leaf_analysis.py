@@ -4,6 +4,7 @@
 import frappe
 from frappe.model.document import Document
 from frappe.utils import flt
+from upandecnp.upandecnp import production
 
 
 class LeafAnalysis(Document):
@@ -27,7 +28,7 @@ class LeafAnalysis(Document):
 		self.approval_date = frappe.utils.today()
 
 	def set_from_block(self):
-		block = frappe.db.get_value("Farm Block", self.block, ["section", "farm", "crop"], as_dict=True)
+		block = production.block(self.block)
 		if not block:
 			frappe.throw(f"Block {self.block} was not found.")
 		self.section = block.section

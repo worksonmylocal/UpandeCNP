@@ -21,6 +21,7 @@ file. This mirrors how the Work Management app builds its own chains.
 """
 
 import frappe
+from upandecnp.upandecnp import production
 
 WORKFLOW = "Fertilizer Programme Approval"
 DOCTYPE = "Fertilizer Programme"
@@ -101,7 +102,7 @@ def build_workflow():
 
 	# The farm manager step, scoped. A manager of one farm must not approve
 	# another's, so each farm gets its own transition guarded on doc.farm.
-	for farm in frappe.get_all("CNP Farm", pluck="name"):
+	for farm in [f.name for f in production.active_farms()]:
 		role = MANAGER_PREFIX + farm
 		if not frappe.db.exists("Role", role):
 			continue

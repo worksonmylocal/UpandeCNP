@@ -8,7 +8,7 @@ planting density.
     block kg      = block's tree count x kg per tree (534 x 0.080 = 42.72 -> 42.7)
 
 The tree count is the block's real one, not area x 250 - the sheet's "Big
-Trees" column is the count on the Farm Block, which is why a 2.14 ha block
+Trees" column is the count on the block (Production Unit), which is why a 2.14 ha block
 carries 534 trees rather than 535. Quantities are rounded to 1 decimal and
 the per-tree figure to 3, exactly as the sheet shows them.
 

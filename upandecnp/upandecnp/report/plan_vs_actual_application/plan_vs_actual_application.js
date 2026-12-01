@@ -4,7 +4,7 @@ frappe.query_reports["Plan vs Actual Application"] = {
             fieldname: "farm",
             label: "Farm",
             fieldtype: "Link",
-            options: "CNP Farm"
+            options: "Farm"
         },
         {
             fieldname: "season",
@@ -15,7 +15,7 @@ frappe.query_reports["Plan vs Actual Application"] = {
             fieldname: "block",
             label: "Block",
             fieldtype: "Link",
-            options: "Farm Block"
+            options: "Production Unit"
         }
     ]
 };

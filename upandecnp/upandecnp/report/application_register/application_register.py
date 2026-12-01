@@ -11,7 +11,7 @@ def execute(filters=None):
 def get_columns():
     return [
         {"label": "Date",          "fieldname": "application_date",          "fieldtype": "Date",  "width": 100},
-        {"label": "Block",         "fieldname": "block",                     "fieldtype": "Link",  "options": "Farm Block", "width": 110},
+        {"label": "Block",         "fieldname": "block",                     "fieldtype": "Link",  "options": "Production Unit", "width": 110},
         {"label": "Product",       "fieldname": "fertilizer_product",        "fieldtype": "Link",  "options": "Item",       "width": 130},
         {"label": "Planned (Kg)",  "fieldname": "planned_quantity_kg",       "fieldtype": "Float", "width": 100},
         {"label": "Applied (Kg)",  "fieldname": "actual_quantity_applied_kg","fieldtype": "Float", "width": 100},

@@ -9,7 +9,9 @@
   "upcoming_alert_days",
   "variance_threshold_pct",
   "require_programme_approval",
-  "scope_farm"
+  "scope_farm",
+  "farms",
+  "programme_approvers"
  ],
  "fields": [
   {
@@ -40,14 +42,28 @@
    "fieldname": "scope_farm",
    "fieldtype": "Link",
    "label": "Operate on One Farm",
-   "options": "CNP Farm"
+   "options": "Farm"
+  },
+  {
+   "fieldname": "farms",
+   "fieldtype": "Table",
+   "label": "Farms",
+   "options": "Crop Nutrition Farm",
+   "description": "The farms that plan crop nutrition, with their manager and fertiliser store."
+  },
+  {
+   "fieldname": "programme_approvers",
+   "fieldtype": "Table",
+   "label": "Programme sign-off",
+   "options": "Crop Nutrition Approver",
+   "description": "Who must sign a Fertilizer Programme before it can be submitted. Each person signs their own row."
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-10-02 21:00:00.000000",
+ "modified": "2026-12-01 12:24:23.356588",
  "modified_by": "Administrator",
  "module": "UpandeCNP",
  "name": "Crop Nutrition Planning Settings",

@@ -6,6 +6,7 @@ Handles Material Request generation and stock netting.
 import frappe
 from frappe.utils import flt, today, getdate
 from frappe.query_builder.functions import Sum
+from upandecnp.upandecnp import production
 
 MONTHS = ["January", "February", "March", "April", "May", "June",
           "July", "August", "September", "October", "November", "December"]
@@ -50,11 +51,11 @@ def month_to_date(month_name):
 
 
 def get_farm_warehouse(farm):
-    return frappe.db.get_value("CNP Farm", farm, "warehouse") if farm else None
+    return production.farm_warehouse(farm)
 
 
 def get_farm_company(farm):
-    """CNP Farm has no company field of its own - the warehouse is the only
+    """A farm's nutrition settings carry no company - the warehouse is the only
     reliable source, same pattern used everywhere else in the app (see
     utils/farm_scope.py's set_company_from_farm)."""
     warehouse = get_farm_warehouse(farm)
@@ -81,16 +82,16 @@ def create_material_issue_request(block_fertilizer_plan, quantity, employee=None
     same farm-manager approval workflow instead of a bespoke one.
     """
     plan = frappe.get_doc("Block Fertilizer Plan", block_fertilizer_plan)
-    farm_doc = frappe.get_doc("CNP Farm", plan.farm)
+    farm_doc = frappe._dict(production.farm_settings(plan.farm), name=plan.farm)
 
     if not farm_doc.warehouse:
         frappe.throw(
             f"Farm {farm_doc.name} has no Fertilizer Store warehouse configured "
-            f"(Farm.warehouse) - set it before issuing fertilizer from store."
+            f"(Crop Nutrition Planning Settings > Farms) - set it before issuing fertilizer from store."
         )
 
     item_name = frappe.db.get_value("Item", plan.fertilizer_product, "item_name") or plan.fertilizer_product
-    cost_center = frappe.db.get_value("Farm Block", plan.block, "cost_center") if plan.block else None
+    cost_center = frappe.db.get_value("Production Unit", plan.block, "cost_center") if plan.block else None
 
     mr = frappe.get_doc({
         "doctype": "Material Request",
@@ -167,8 +168,8 @@ def categorize_request_status(state):
     Two different workflows are in play across the sites this app runs on and
     their state names have nothing in common, so match against both:
 
-      farm-specific  "Farm Manager to Approve", "Request Approved by Lokitela
-                      Farm Manager", "Rejected by Saboti Farm Manager"
+      farm-specific  "Farm Manager to Approve", "Request Approved by <Farm>
+                      Farm Manager", "Rejected by <Farm> Farm Manager"
       generic        "Draft", "Pending Verification", "Verified", "Pending
                       Approval", "Approved", "Rejected", "Cancelled",
                       "Submitted"
@@ -307,13 +308,13 @@ def create_material_requests_for_programme(programme_name):
         return []
 
     warehouse = get_farm_warehouse(programme.farm)
-    farm_doc = frappe.get_doc("CNP Farm", programme.farm) if programme.farm else None
+    farm_doc = frappe._dict(production.farm_settings(programme.farm), name=programme.farm) if programme.farm else None
     company = get_farm_company(farm_doc.name) if farm_doc else None
     business_unit = get_business_unit_for_farm(farm_doc) if farm_doc else None
 
     created = []
     for block, products in by_block.items():
-        cost_center = frappe.db.get_value("Farm Block", block, "cost_center") if block else None
+        cost_center = frappe.db.get_value("Production Unit", block, "cost_center") if block else None
         items = [{
             "item_code": product,
             "qty": data["shortfall_kg"],
@@ -387,10 +388,7 @@ def _update_budget_on_receipt(doc):
     # One row per farm whose warehouse appears on this receipt - not one
     # farm for the whole receipt. A receipt with lines in two farms' stores
     # must update each farm's own budget with only its own lines.
-    farm_by_warehouse = dict(frappe.get_all(
-        "CNP Farm", filters={"warehouse": ["in", list(warehouses)]},
-        fields=["warehouse", "name"], as_list=True,
-    ))
+    farm_by_warehouse = {f.warehouse: f.name for f in production.active_farms() if f.warehouse in warehouses}
 
     items_by_farm = {}
     for item in fertilizer_items:

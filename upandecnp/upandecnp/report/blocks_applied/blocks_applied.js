@@ -4,7 +4,7 @@ frappe.query_reports["Blocks Applied"] = {
             fieldname: "farm",
             label: "Farm",
             fieldtype: "Link",
-            options: "CNP Farm"
+            options: "Farm"
         },
         {
             fieldname: "from_date",
@@ -20,7 +20,7 @@ frappe.query_reports["Blocks Applied"] = {
             fieldname: "block",
             label: "Block",
             fieldtype: "Link",
-            options: "Farm Block"
+            options: "Production Unit"
         },
         {
             fieldname: "supervisor",

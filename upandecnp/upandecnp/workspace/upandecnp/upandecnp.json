@@ -35,7 +35,7 @@
    "is_query_report": 0,
    "label": "Farm Block",
    "link_count": 0,
-   "link_to": "Farm Block",
+   "link_to": "Production Unit",
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
@@ -53,9 +53,9 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Production Calendar",
+   "label": "Nutrition Calendar",
    "link_count": 0,
-   "link_to": "Production Calendar",
+   "link_to": "Nutrition Calendar",
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
@@ -129,7 +129,7 @@
    "is_query_report": 0,
    "label": "CNP Farm",
    "link_count": 0,
-   "link_to": "CNP Farm",
+   "link_to": "Farm",
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
@@ -139,7 +139,7 @@
    "is_query_report": 0,
    "label": "Section",
    "link_count": 0,
-   "link_to": "Section",
+   "link_to": "Production Unit",
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
@@ -147,15 +147,15 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Crop",
+   "label": "Nutrition Profile",
    "link_count": 0,
-   "link_to": "Crop",
+   "link_to": "Nutrition Profile",
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
   }
  ],
- "modified": "2026-10-01 18:00:00.000000",
+ "modified": "2026-12-01 12:21:13.258607",
  "modified_by": "Administrator",
  "module": "UpandeCNP",
  "name": "UpandeCNP",
@@ -169,19 +169,19 @@
  "shortcuts": [
   {
    "doc_view": "",
-   "label": "\ud83d\udcca Dashboard",
+   "label": "📊 Dashboard",
    "type": "URL",
    "url": "/dashboard"
   },
   {
    "doc_view": "",
-   "label": "\ud83d\udcf1 Field Page",
+   "label": "📱 Field Page",
    "type": "URL",
    "url": "/field"
   },
   {
    "doc_view": "",
-   "label": "\ud83d\udcc8 Manager Dashboard",
+   "label": "📈 Manager Dashboard",
    "type": "URL",
    "url": "/manager"
   },

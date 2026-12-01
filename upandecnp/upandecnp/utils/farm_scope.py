@@ -1,10 +1,11 @@
 """
 Shared helper to keep the `farm` field in sync on doctypes that scope through
-Farm Block (Block → Section → Farm is a two-hop chain that plain `fetch_from`
+a block (Production Unit: block -> section -> farm is a two-hop chain that plain `fetch_from`
 can't reliably follow across all save paths).
 """
 
 import frappe
+from upandecnp.upandecnp import production
 
 
 def set_farm_from_block(doc, method=None):
@@ -13,7 +14,7 @@ def set_farm_from_block(doc, method=None):
 	where the doctype has that field (e.g. Block Fertilizer Plan, for job-sheet
 	grouping) - harmless no-op on doctypes without it."""
 	if doc.get("block"):
-		info = frappe.db.get_value("Farm Block", doc.block, ["farm", "section"], as_dict=True)
+		info = frappe.db.get_value("Production Unit", doc.block, ["farm", "parent_production_unit as section"], as_dict=True)
 		doc.farm = info.farm
 		doc.section = info.section
 
@@ -29,9 +30,9 @@ def set_company_from_farm(doc, method=None):
 	"""doc_events target for any doctype carrying both a `farm` link and a
 	`company` field. Run after whichever hook (if any) resolves `farm` on that
 	doctype, so the company always reflects the farm's parent Company for
-	per-company accounting/reporting. CNP Farm has no company field of its
-	own - warehouse is the only reliable source, same as everywhere else in
+	per-company accounting/reporting. The farm's nutrition settings carry no
+	company - warehouse is the only reliable source, same as everywhere else in
 	the app that needs a farm's company."""
 	if doc.get("farm"):
-		warehouse = frappe.db.get_value("CNP Farm", doc.farm, "warehouse")
+		warehouse = production.farm_warehouse(doc.farm)
 		doc.company = frappe.db.get_value("Warehouse", warehouse, "company") if warehouse else None

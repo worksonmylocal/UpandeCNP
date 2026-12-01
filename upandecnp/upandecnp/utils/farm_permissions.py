@@ -13,11 +13,10 @@ A farm agronomist holds both. They are separate because the per-farm roles
 are open-ended - one per farm, created as farms are onboarded - and a
 doctype's permission list cannot name a role that does not exist yet.
 
-A role named "<Farm> Agronomist" (e.g. "Lokitela Agronomist", "Endebess
-Agronomist") restricts whoever holds it to records for that Farm only, on
+A role named "<Farm> Agronomist" (e.g. "North Farm Agronomist") restricts whoever holds it to records for that Farm only, on
 every farm-scoped doctype below - no per-user setup needed. Assigning the
 role is the whole configuration step; adding a new farm's agronomist role
-(e.g. once Endebess is onboarded) needs no code change, only a new Role
+(made when the farm is added to the settings) needs no code change, only a new Role
 named to match its Farm.
 
 Users with System Manager, or with none of these roles at all, are
@@ -35,8 +34,8 @@ MANAGER_ROLE_PREFIX = "Farm Manager "
 def module_scope_farm():
 	"""The one farm this installation currently operates, or None for all.
 
-	Set in Crop Nutrition Planning Settings (scope_farm). Only Lokitela has
-	real data and a working store today, so the module is pinned to it: every
+	Set in Crop Nutrition Planning Settings (scope_farm). When only one farm has
+	real data and a working store, the module can be pinned to it: every
 	farm picker offers it alone, a new programme starts on it, and a call that
 	names no farm means it rather than "every farm". Clearing the setting
 	restores the multi-farm behaviour - the per-farm roles underneath never
@@ -58,7 +57,7 @@ def get_agronomist_farms(user):
 	for role in frappe.get_roles(user):
 		if role.endswith(ROLE_SUFFIX):
 			farm = role[: -len(ROLE_SUFFIX)]
-			if frappe.db.exists("CNP Farm", farm):
+			if frappe.db.exists("Farm", farm):
 				farms.append(farm)
 	return farms
 
@@ -69,7 +68,7 @@ def get_manager_farms(user):
 	so "who manages this farm" isn't a duplicated concept). Holding the bare
 	"Farm Manager" role is the all-farm super role: empty list, same
 	"unrestricted" convention as get_agronomist_farms. "Farm Manager <Farm>"
-	(e.g. "Farm Manager Lokitela") restricts to that farm."""
+	(e.g. "Farm Manager North Farm") restricts to that farm."""
 	roles = frappe.get_roles(user)
 	if MANAGER_ROLE in roles:
 		return []
@@ -78,7 +77,7 @@ def get_manager_farms(user):
 	for role in roles:
 		if role.startswith(MANAGER_ROLE_PREFIX):
 			farm = role[len(MANAGER_ROLE_PREFIX):]
-			if frappe.db.exists("CNP Farm", farm):
+			if frappe.db.exists("Farm", farm):
 				farms.append(farm)
 	return farms
 
@@ -192,10 +191,6 @@ def has_farm_permission(doc, ptype=None, user=None):
 	if not farms:
 		return True
 
-	# CNP Farm has no farm field - it *is* the farm, keyed by its own name.
-	if doc.doctype == "CNP Farm":
-		return doc.name in farms
-
 	# Material Request is no longer registered on this hook (see hooks.py), so
 	# the special-casing it needed is gone with it.
 	if doc.get("farm") not in farms:
@@ -222,7 +217,7 @@ def fertilizer_application_query(user):
 
 
 def production_calendar_query(user):
-	return _condition("Production Calendar", "farm", user)
+	return _condition("Nutrition Calendar", "farm", user)
 
 
 def leaf_analysis_query(user):
@@ -233,23 +228,5 @@ def leaf_analysis_query(user):
 
 
 
-def field_attendance_query(user):
-	return _condition("Field Attendance", "farm", user)
-
-
 def fertilizer_store_request_query(user):
 	return _condition("Fertilizer Store Request", "farm", user)
-
-
-def cnp_farm_query(user):
-	"""CNP Farm is the one scoped doctype with no farm field - it is keyed by
-	its own name. A restricted user shouldn't even see that the other farms
-	exist, so scope on name rather than leaving the list wide open."""
-	user = user or frappe.session.user
-	if "System Manager" in frappe.get_roles(user):
-		return ""
-	farms = get_restricted_farms(user)
-	if not farms:
-		return ""
-	values = ", ".join(frappe.db.escape(f) for f in farms)
-	return f"`tabCNP Farm`.`name` in ({values})"

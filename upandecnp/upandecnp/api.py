@@ -6,6 +6,7 @@ These reuse the existing DocType logic so the workflow stays consistent.
 import frappe
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, flt, now_datetime, today
+from upandecnp.upandecnp import production
 from upandecnp.upandecnp.utils.calculation_engine import MONTHS, farm_warehouse, get_stock
 from upandecnp.upandecnp.utils.farm_permissions import resolve_farm_scope
 from upandecnp.upandecnp.utils.integration import get_grouped_sum
@@ -19,8 +20,8 @@ def _supervisor_farm(supervisor):
     """The Farm (Employee.custom_farm - HR's own farm/unit field, populated on
     every Employee record on this site) the supervisor themselves belongs to.
     Used to keep the team roster to the supervisor's own farm: Employee has no
-    CNP-level scoping of its own, and company alone is too wide - Lokitela,
-    Endebess, Saboti and Vale all share one company (Kaitet Ltd.), so a
+    CNP-level scoping of its own, and company alone is too wide - several farms
+    can share one company, so a
     company-only filter mixed all four farms' staff together."""
     return frappe.db.get_value("Employee", supervisor, "custom_farm") if supervisor else None
 
@@ -30,12 +31,12 @@ def _section_scope_guard(section):
     endpoint that takes a raw section/block name (not already routed through
     resolve_farm_scope's own farm param) needs to check the caller is
     allowed to see that section's farm explicitly."""
-    farm = frappe.db.get_value("Section", section, "farm")
+    farm = production.farm_of(section)
     resolve_farm_scope(frappe.session.user, farm)
 
 
 def _block_scope_guard(block):
-    farm = frappe.db.get_value("Farm Block", block, "farm")
+    farm = production.farm_of(block)
     resolve_farm_scope(frappe.session.user, farm)
 
 
@@ -363,18 +364,15 @@ def get_all_sections(farm=None):
     add-applicator and reassign-block pickers, which need to reach any
     block regardless of whether it currently has pending fertilizer work."""
     farm = resolve_farm_scope(frappe.session.user, farm)
-    filters = {"is_active": 1}
-    if farm:
-        filters["farm"] = farm
-    return frappe.get_all("Section", filters=filters, fields=["name", "section_name"], order_by="section_name")
+    return [{"name": s.name, "section_name": s.section_name} for s in production.sections(farm)]
 
 
 @frappe.whitelist()
 def get_blocks_in_section(section):
-    """Every Farm Block in a section, regardless of fertilizer-plan status -
+    """Every block (Production Unit) in a section, regardless of fertilizer-plan status -
     the pick list backing the add-applicator and reassign-block flows."""
     _section_scope_guard(section)
-    return frappe.get_all("Farm Block", filters={"section": section}, fields=["name"], order_by="name")
+    return [{"name": n} for n in production.block_names(section=section)]
 
 
 @frappe.whitelist()
@@ -751,17 +749,7 @@ def get_my_applicators():
     if not applicators:
         return []
 
-    today_attendance = {
-        a.employee: a.status
-        for a in frappe.get_all(
-            "Field Attendance",
-            filters={
-                "employee": ["in", [a.name for a in applicators]],
-                "attendance_date": today(),
-            },
-            fields=["employee", "status"],
-        )
-    }
+    today_attendance = production.attendance_status([a.name for a in applicators], today())
     for a in applicators:
         a["attendance_status"] = today_attendance.get(a.name)
     return applicators
@@ -799,7 +787,7 @@ def get_my_applicators_by_section():
     if blocks:
         block_section = {
             b.name: b.section
-            for b in frappe.get_all("Farm Block", filters={"name": ["in", list(blocks)]}, fields=["name", "section"])
+            for b in frappe.get_all("Production Unit", filters={"name": ["in", list(blocks)]}, fields=["name", "parent_production_unit as section"])
         }
 
     sections = {}
@@ -833,8 +821,8 @@ def get_available_employees_for_team(search=None, limit=50):
     Scoped to the supervisor's own Farm (Employee.custom_farm): this instance
     hosts unrelated businesses and several farms under the same company, and
     without it someone searching "John" wades through every other farm's
-    staff too - Lokitela, Endebess, Saboti and Vale all share one company
-    (Kaitet Ltd.), so company alone doesn't separate them. Falls back to
+    staff too - several farms can share one company,
+    so company alone doesn't separate them. Falls back to
     company if the supervisor's own Employee record has no Farm set, rather
     than returning nothing. Anyone already on a team is excluded - they are
     taken off their current team first if they need to move.
@@ -904,7 +892,7 @@ def add_applicators(employees, block=None):
     supervisor_farm = _supervisor_farm(supervisor)
 
     if block:
-        if not frappe.db.exists("Farm Block", block):
+        if not production.is_block(block):
             frappe.throw(f"Block {block} does not exist.")
         _block_scope_guard(block)
 
@@ -988,7 +976,7 @@ def assign_block(employee, block):
     if not _is_my_applicator(employee, supervisor):
         frappe.throw("This employee is not on your team.", frappe.PermissionError)
 
-    if block and not frappe.db.exists("Farm Block", block):
+    if block and not production.is_block(block):
         frappe.throw(f"Block {block} does not exist.")
 
     frappe.db.set_value("Employee", employee, "custom_assigned_block", block or None)
@@ -997,7 +985,7 @@ def assign_block(employee, block):
 
 @frappe.whitelist()
 def mark_attendance(employee, status, attendance_date=None):
-    """Mark (or update) Field Attendance for an applicator on the current
+    """Mark (or update) attendance (production's Casual Labour Attendance) for an applicator on the current
     supervisor's team - today's, or the day the phone says it was marked if
     that was while offline. Idempotent per employee/day - a second call the
     same day updates the existing row instead of duplicating it."""
@@ -1013,30 +1001,7 @@ def mark_attendance(employee, status, attendance_date=None):
     # applicator can be reassigned later, and the register should say where
     # they were on the day, not where they are now.
     block = frappe.db.get_value("Employee", employee, "custom_assigned_block")
-    farm = frappe.db.get_value("Farm Block", block, "farm") if block else None
-
-    existing = frappe.db.exists("Field Attendance", {
-        "employee": employee,
-        "attendance_date": on_date,
-    })
-    if existing:
-        doc = frappe.get_doc("Field Attendance", existing)
-        doc.status = status
-        doc.marked_by = supervisor
-        doc.block = block
-        doc.farm = farm
-        doc.save(ignore_permissions=True)
-    else:
-        doc = frappe.get_doc({
-            "doctype": "Field Attendance",
-            "employee": employee,
-            "attendance_date": on_date,
-            "status": status,
-            "marked_by": supervisor,
-            "block": block,
-            "farm": farm,
-        })
-        doc.insert(ignore_permissions=True)
+    doc = production.mark_attendance(employee, on_date, status, block)
     return {"name": doc.name, "status": doc.status}
 
 
@@ -1061,15 +1026,7 @@ def get_attendance_by_block(attendance_date=None):
     if not applicators:
         return []
 
-    marked = {
-        a.employee: a.status
-        for a in frappe.get_all(
-            "Field Attendance",
-            filters={"employee": ["in", [a.name for a in applicators]],
-                     "attendance_date": on_date},
-            fields=["employee", "status"],
-        )
-    }
+    marked = production.attendance_status([a.name for a in applicators], on_date)
 
     groups = {}
     for a in applicators:
@@ -1121,7 +1078,7 @@ def get_farms():
     from upandecnp.upandecnp.utils.farm_permissions import (
         get_agronomist_farms, get_manager_farms, module_scope_farm)
 
-    farms = frappe.get_all("CNP Farm", filters={"is_active": 1}, fields=["name"], order_by="name")
+    farms = production.active_farms()
     scope = module_scope_farm()
     if scope:
         # The module operates on one farm; offering the others would only
@@ -1256,12 +1213,12 @@ def get_recent_activity(farm=None):
 @frappe.whitelist()
 def get_stock_levels(farm=None):
     """Current stock for every fertilizer product actually scheduled for use -
-    pulled from Production Calendar's Fertilizer Schedule (the real source of
+    pulled from Nutrition Calendar's Fertilizer Schedule (the real source of
     which products matter for a farm), not a fixed list. Scoping by farm also
     scopes which products are even considered, not just which warehouse."""
     farm = resolve_farm_scope(frappe.session.user, farm)
     calendar_filters = {"farm": farm} if farm else {}
-    calendar_names = frappe.get_all("Production Calendar", filters=calendar_filters, pluck="name")
+    calendar_names = frappe.get_all("Nutrition Calendar", filters=calendar_filters, pluck="name")
 
     products = []
     if calendar_names:
@@ -1279,7 +1236,7 @@ def get_stock_levels(farm=None):
         for row in frappe.get_all("Item", filters={"name": ["in", products]}, fields=["name as item_code", "item_name"])
     }
 
-    warehouse = frappe.db.get_value("CNP Farm", farm, "warehouse") if farm else None
+    warehouse = production.farm_warehouse(farm)
     bin_filters = {"item_code": ["in", products]}
     if warehouse:
         bin_filters["warehouse"] = warehouse
@@ -1416,7 +1373,7 @@ def get_stock_coverage(season=None, farm=None):
             {"parent": ["in", programme_names]},
         )
 
-    warehouse = frappe.db.get_value("CNP Farm", farm, "warehouse") if farm else None
+    warehouse = production.farm_warehouse(farm)
     stock_by_product = {}
     if required:
         bin_filters = {"item_code": ["in", list(required.keys())]}
@@ -1511,7 +1468,7 @@ def get_yield_tier_distribution(season=None, farm=None):
     order = []
     for prog in programmes:
         if prog.crop not in crop_cache:
-            crop_cache[prog.crop] = frappe.get_doc("Crop", prog.crop)
+            crop_cache[prog.crop] = frappe.get_doc("Nutrition Profile", prog.crop)
         crop_doc = crop_cache[prog.crop]
 
         doc = frappe.get_doc("Fertilizer Programme", prog.name)
@@ -2037,7 +1994,7 @@ def load_programme_products(programme, product=None):
     if doc.docstatus == 1:
         frappe.throw("Cannot change products on a submitted programme.")
 
-    crop = frappe.get_doc("Crop", doc.crop)
+    crop = frappe.get_doc("Nutrition Profile", doc.crop)
     products, seen = [], set()
     for rule in crop.get("nutrient_rules", []):
         if rule.product and rule.product not in seen:
@@ -2098,7 +2055,7 @@ def get_programme_product_options(programme):
     product or all of them" choice - and which one it is currently set to."""
     doc = frappe.get_doc("Fertilizer Programme", programme)
     doc.check_permission("read")
-    crop = frappe.get_doc("Crop", doc.crop)
+    crop = frappe.get_doc("Nutrition Profile", doc.crop)
     products = []
     for rule in crop.get("nutrient_rules", []):
         if rule.product and rule.product not in products:
@@ -2118,7 +2075,7 @@ def get_product_choices(programme, product):
     next to the choice is what makes that obvious at the point of deciding.
     """
     doc = frappe.get_doc("Fertilizer Programme", programme)
-    crop = frappe.get_doc("Crop", doc.crop)
+    crop = frappe.get_doc("Nutrition Profile", doc.crop)
 
     rule = None
     for row in crop.get("nutrient_rules", []):
@@ -2394,11 +2351,8 @@ def _programme_actions(doc):
                   "done": lines > 0, "detail": f"{lines} lines"})
 
     nxt = next((s["key"] for s in steps if not s["done"]), None)
-    signed_off = (
-        bool(doc.approved_by_elvis_koskey)
-        and bool(doc.approved_by_bramuel)
-        and bool(doc.approved_by_richard_collins)
-    )
+    rows = doc.get("signoffs") or []
+    signed_off = all(r.signed for r in rows)
     ready = all(s["done"] for s in steps) and signed_off
 
     return {
@@ -2406,9 +2360,8 @@ def _programme_actions(doc):
         "steps": steps,
         "next": nxt,
         "sign_off": {
-            "elvis_koskey": bool(doc.approved_by_elvis_koskey),
-            "bramuel": bool(doc.approved_by_bramuel),
-            "richard_collins": bool(doc.approved_by_richard_collins),
+            "rows": [{"approver": r.approver, "title": r.title, "signed": bool(r.signed), "signed_on": r.signed_on,
+                      "mine": r.approver == frappe.session.user} for r in rows],
             "done": signed_off,
         },
         "ready_to_send": ready,
@@ -2487,7 +2440,7 @@ def desk_save_rates(programme, rates):
     actually looks at on the ground, e.g. "732 kg for this block"). Either
     way it becomes a new annual total, and every one of that block+product's
     existing monthly lines is scaled by the same ratio - preserving however
-    the Production Calendar originally split the season across rounds,
+    the Nutrition Calendar originally split the season across rounds,
     rather than collapsing it back into one lump sum."""
     from upandecnp.upandecnp.utils.calculation_engine import update_product_requirements
     from upandecnp.upandecnp.utils.rounding import round_half_up
@@ -2553,23 +2506,22 @@ def export_programme_excel(programme, section=None):
 
 
 @frappe.whitelist()
-def desk_set_sign_off(programme, who, value):
-    """Tick or clear one of the three sign-off boxes. `who` is never trusted
-    as a raw fieldname - only these three names are ever written, so this
-    can't become a general field setter."""
-    fieldname = {
-        "elvis_koskey": "approved_by_elvis_koskey",
-        "bramuel": "approved_by_bramuel",
-        "richard_collins": "approved_by_richard_collins",
-    }.get(who)
-    if not fieldname:
-        frappe.throw(f"Unknown sign-off: {who}")
-
+def desk_set_sign_off(programme, value, approver=None):
+    """Sign (or withdraw) your own sign-off row on a draft programme. Only the row's approver may sign it
+    (a System Manager may sign for `approver`); the approvers come from Crop Nutrition Planning Settings."""
     doc = frappe.get_doc("Fertilizer Programme", programme)
-    doc.check_permission("write")
+    doc.check_permission("read")
     if doc.docstatus != 0:
         frappe.throw("This programme is no longer a draft.")
-    doc.db_set(fieldname, 1 if cint(value) else 0, update_modified=False)
+    user = frappe.session.user
+    if approver and approver != user and "System Manager" not in frappe.get_roles(user):
+        frappe.throw("You can only sign your own row.", frappe.PermissionError)
+    who = approver or user
+    row = next((r for r in doc.get("signoffs") or [] if r.approver == who), None)
+    if not row:
+        frappe.throw(f"{who} is not a sign-off approver on this programme.")
+    on = 1 if cint(value) else 0
+    frappe.db.set_value(row.doctype, row.name, {"signed": on, "signed_on": now_datetime() if on else None}, update_modified=False)
     doc.reload()
     return _programme_actions(doc)
 
@@ -2662,10 +2614,6 @@ def search_fertilizer_items(search=None, farm=None, limit=40):
     summed across every farm's warehouse shows "in stock" for fertilizer the
     farm cannot touch.
 
-    (This used to look up a `company` on CNP Farm to "scope to the company",
-    but CNP Farm has no such field and the result was never used - so the
-    docstring promised a scoping the code did not do. Removed rather than
-    left to read as protection.)
     """
     farm = resolve_farm_scope(frappe.session.user, farm)
     warehouse = farm_warehouse(farm)
@@ -2703,15 +2651,7 @@ def get_desk_blocks(farm=None, season=None):
     """
     farm = resolve_farm_scope(frappe.session.user, farm)
 
-    block_filters = {}
-    if farm:
-        block_filters["farm"] = farm
-    blocks = frappe.get_all(
-        "Farm Block", filters=block_filters,
-        fields=["name", "section", "farm", "area_ha", "tree_count",
-                "previous_year_yield_kg_ha"],
-        order_by="name asc", limit_page_length=0,
-    )
+    blocks = production.blocks(farm=farm)
 
     conditions = ["docstatus = 1"]
     values = {}
@@ -2757,12 +2697,7 @@ def get_desk_blocks(farm=None, season=None):
 def get_block_detail(block, season=None):
     """One block, everything about it: its figures, its rounds, and how it is
     doing against the yield that produced them."""
-    info = frappe.db.get_value(
-        "Farm Block", block,
-        ["name", "section", "farm", "area_ha", "tree_count",
-         "previous_year_yield_kg_ha", "crop", "cost_center"],
-        as_dict=True,
-    )
+    info = production.block(block)
     if not info:
         frappe.throw(f"No such block: {block}")
     _section_scope_guard(info.section) if info.section else None
@@ -2809,8 +2744,7 @@ def get_block_detail(block, season=None):
 
     # Where this block's yield sits against the farm, which is what put it in
     # its tier in the first place.
-    peers = frappe.get_all("Farm Block", filters={"farm": info.farm},
-                           pluck="previous_year_yield_kg_ha") or []
+    peers = [b.previous_year_yield_kg_ha for b in production.blocks(farm=info.farm)]
     peers = [flt(y) for y in peers if flt(y) > 0]
     best = max(peers) if peers else 0
     avg = (sum(peers) / len(peers)) if peers else 0
@@ -3071,8 +3005,8 @@ def export_applications_excel(farm=None, season=None):
     # Section is not stored on the application - it is wherever the block sits
     # now, so a corrected section shows up on old records too.
     sections = dict(frappe.get_all(
-        "Farm Block", filters={"name": ["in", list({r.block for r in rows if r.block})]},
-        fields=["name", "section"], as_list=True,
+        "Production Unit", filters={"name": ["in", list({r.block for r in rows if r.block})]},
+        fields=["name", "parent_production_unit"], as_list=True,
     )) if rows else {}
     for r in rows:
         r["section"] = sections.get(r.block)
@@ -3161,7 +3095,7 @@ def get_desk_stock(farm=None, season=None):
     sends people chasing stock they do not need.
     """
     farm = resolve_farm_scope(frappe.session.user, farm)
-    warehouse = frappe.db.get_value("CNP Farm", farm, "warehouse") if farm else None
+    warehouse = production.farm_warehouse(farm)
 
     conditions = ["p.docstatus = 1", "p.status in ('Planned','Issued')"]
     values = {}
@@ -3218,7 +3152,7 @@ def get_programme_summary(programme):
 
     get_monthly_breakdown() and get_desk_stock() pool every programme that
     shares a farm and season, which is wrong the moment two programmes exist
-    side by side - and on Lokitela they already do. Opening one programme's
+    side by side - and on a farm in season they do. Opening one programme's
     detail must not show figures a second programme contributed. Every number
     here comes from this programme's own doc: its programme_lines for the
     monthly split, its own Block Fertilizer Plans for progress, its own
@@ -3310,17 +3244,11 @@ def get_section_overview(section, season=None):
     add or correct a block, rather than a bare form with three fields.
     """
     _section_scope_guard(section)
-    sec = frappe.db.get_value(
-        "Section", section, ["name", "section_name", "farm", "company", "is_active"],
-        as_dict=True)
+    sec = production.section(section)
     if not sec:
         frappe.throw(f"No such section: {section}")
 
-    blocks = frappe.get_all(
-        "Farm Block", filters={"section": section},
-        fields=["name", "block_number", "area_ha", "tree_count",
-                "previous_year_yield_kg_ha", "crop", "variety", "planting_year"],
-        order_by="name asc", limit_page_length=0)
+    blocks = production.blocks(section=section)
 
     stats = {}
     if blocks:
@@ -3457,25 +3385,19 @@ def get_active_supervisors(farm=None, window=15):
         from `tabFertilizer Application`
         where docstatus = 1 and application_date = %(d)s and supervisor in %(s)s
         group by supervisor""", {"d": day, "s": sups}, as_dict=True)}
-    marked = {r.marked_by: r.n for r in frappe.db.sql("""
-        select marked_by, count(*) as n from `tabField Attendance`
-        where attendance_date = %(d)s and marked_by in %(s)s
-        group by marked_by""", {"d": day, "s": sups}, as_dict=True)}
+    marked = production.attendance_marked_by(day, sups)
 
     # farm evidence: where the team is assigned, and where work was recorded
     blocks = {m["block"] for rows in team.values() for m in rows if m["block"]}
     farm_of_block = {b.name: b.farm for b in frappe.get_all(
-        "Farm Block", filters={"name": ["in", list(blocks)]}, fields=["name", "farm"])} if blocks else {}
+        "Production Unit", filters={"name": ["in", list(blocks)]}, fields=["name", "farm"])} if blocks else {}
     worked = {}
     for r in frappe.db.sql("""
         select distinct supervisor, farm from `tabFertilizer Application`
         where supervisor in %(s)s and ifnull(farm, '') != ''""", {"s": sups}, as_dict=True):
         worked.setdefault(r.supervisor, set()).add(r.farm)
-    # CNP Farm carries no company of its own; Frappe 16 rejects the unknown
-    # field outright, so only use it where a site has added one.
-    farm_company = ({f.name: f.company for f in frappe.get_all(
-        "CNP Farm", fields=["name", "company"])}
-        if frappe.get_meta("CNP Farm").has_field("company") else {})
+    farm_company = {f.name: f.company for f in frappe.get_all("Farm", fields=["name", "company"])} \
+        if frappe.get_meta("Farm").has_field("company") else {}
 
     n = now_datetime()
     since_midnight = n.hour * 3600 + n.minute * 60 + n.second
@@ -3570,10 +3492,8 @@ def get_micro_desk(farm=None):
         "farm": farm,
         "products": _micro_products(),
         "programmes": [_micro_summary(frappe.get_doc("Fertilizer Programme", n)) for n in names],
-        "sections": [s.name for s in frappe.get_all("Section", filters={"farm": farm} if farm else {},
-                                                    order_by="name asc")],
-        "blocks": [b.name for b in frappe.get_all("Farm Block", filters={"farm": farm} if farm else {},
-                                                  order_by="name asc", limit_page_length=500)],
+        "sections": [s.name for s in production.sections(farm)],
+        "blocks": production.block_names(farm=farm)[:500],
         "seasons": get_seasons(),
     }
 
@@ -3600,8 +3520,9 @@ def micro_create_programme(product, rate_kg_ha, month, scope_type="Entire Farm",
                   or (get_seasons() or [None])[0])
     if not season or season == "All Seasons":
         frappe.throw("Choose a season.")
-    crop = frappe.db.get_value("Farm Block", {"farm": farm, "crop": ["is", "set"]}, "crop") \
-        or frappe.db.get_value("Crop", {}, "name")
+    crop = production.farm_settings(farm).get("default_profile") \
+        or next((b.crop for b in production.blocks(farm=farm) if b.crop), None) \
+        or frappe.db.get_value("Nutrition Profile", {}, "name")
     if not crop:
         frappe.throw("No crop is set up for this farm yet.")
 

@@ -50,8 +50,9 @@
    "fieldtype": "Link",
    "in_list_view": 1,
    "label": "Block",
-   "options": "Farm Block",
-   "reqd": 1
+   "options": "Production Unit",
+   "reqd": 1,
+   "link_filters": "[[\"Production Unit\",\"is_group\",\"=\",0]]"
   },
   {
    "description": "The planned round this records. Leaving it empty records an application with no plan behind it.",
@@ -217,7 +218,7 @@
    "fieldname": "farm",
    "fieldtype": "Link",
    "label": "Farm",
-   "options": "CNP Farm",
+   "options": "Farm",
    "read_only": 1
   },
   {
@@ -257,7 +258,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-10-02 20:00:00.000000",
+ "modified": "2026-12-01 12:21:13.258607",
  "modified_by": "Administrator",
  "module": "UpandeCNP",
  "name": "Fertilizer Application",

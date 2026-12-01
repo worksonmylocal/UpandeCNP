@@ -66,9 +66,10 @@
    "fieldname": "block",
    "fieldtype": "Link",
    "label": "Block",
-   "options": "Farm Block",
+   "options": "Production Unit",
    "read_only": 1,
-   "in_list_view": 1
+   "in_list_view": 1,
+   "link_filters": "[[\"Production Unit\",\"is_group\",\"=\",0]]"
   },
   {
    "fieldname": "col_a",
@@ -99,7 +100,7 @@
    "fieldname": "farm",
    "fieldtype": "Link",
    "label": "Farm",
-   "options": "CNP Farm",
+   "options": "Farm",
    "read_only": 1
   },
   {
@@ -212,7 +213,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-19 09:00:00.000000",
+ "modified": "2026-12-01 12:21:13.258607",
  "modified_by": "Administrator",
  "module": "UpandeCNP",
  "name": "Correction Request",
