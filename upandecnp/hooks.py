@@ -25,12 +25,12 @@ production_record_doctypes = [
 _NAV = dict(group="Crop Nutrition", section_flag="uses_crop_nutrition")
 production_nav = [
     dict(_NAV, label="Overview", icon="chart", url="/nutrition_app#/overview", doctype="Fertilizer Programme"),
-    dict(_NAV, label="Programmes", icon="sprout", url="/app/fertilizer-programme", doctype="Fertilizer Programme"),
-    dict(_NAV, label="Block plans", icon="calendar", url="/app/block-fertilizer-plan", doctype="Block Fertilizer Plan"),
-    dict(_NAV, label="Applications", icon="clipboard", url="/app/fertilizer-application", doctype="Fertilizer Application"),
-    dict(_NAV, label="Leaf analysis", icon="leaf", url="/app/leaf-analysis", doctype="Leaf Analysis"),
-    dict(_NAV, label="Nutrition profiles", icon="flask", url="/app/nutrition-profile?section={section}", doctype="Nutrition Profile"),
-    dict(_NAV, label="Nutrition calendar", icon="calendar", url="/app/nutrition-calendar", doctype="Nutrition Calendar"),
+    dict(_NAV, label="Programmes", icon="sprout", url="/nutrition_app#/programmes", doctype="Fertilizer Programme"),
+    dict(_NAV, label="Block plans", icon="calendar", url="/nutrition_app#/plans", doctype="Block Fertilizer Plan"),
+    dict(_NAV, label="Applications", icon="clipboard", url="/nutrition_app#/applications", doctype="Fertilizer Application"),
+    dict(_NAV, label="Leaf analysis", icon="leaf", url="/nutrition_app#/leaf", doctype="Leaf Analysis"),
+    dict(_NAV, label="Nutrition profiles", icon="flask", url="/nutrition_app#/profiles", doctype="Nutrition Profile"),
+    dict(_NAV, label="Nutrition calendar", icon="calendar", url="/nutrition_app#/calendars", doctype="Nutrition Calendar"),
     dict(_NAV, label="Nutrition settings", icon="settings", url="/nutrition_app#/settings", doctype="Crop Nutrition Planning Settings"),
 ]
 
@@ -242,6 +242,9 @@ doc_events = {
 # are production's, and each site enters its own profiles, calendars and analyses.
 after_migrate = [
     "upandecnp.upandecnp.install.ensure_section_flag",
+    # the Material Request / Employee fields CNP writes, for sites that installed it before they were added
+    "upandecnp.upandecnp.install.create_material_request_custom_field",
+    "upandecnp.upandecnp.install.create_employee_custom_fields",
     # The approval chain has one transition per farm, so it is rebuilt rather
     # than frozen into a fixture - a farm added later gets its manager step
     # without a release.

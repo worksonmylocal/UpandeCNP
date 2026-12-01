@@ -5,6 +5,7 @@ dashboard answers for the farm. Everything is made here and rolled back."""
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
+from upandecnp.upandecnp import api as field
 from upandecnp.upandecnp import app_api as api
 
 FARM = "_Test CNP App Farm"
@@ -43,7 +44,7 @@ class TestProgrammeBuilder(FrappeTestCase):
 			parent_production_unit=PHASE, area_ha=2, plant_count=500,
 			cost_center=frappe.db.get_value("Company", company, "cost_center"))
 		_make("Item Group", "Fertilizer", item_group_name="Fertilizer", parent_item_group=frappe.db.get_value("Item Group", {"is_group": 1, "parent_item_group": ("in", ("", None))}, "name") or "All Item Groups")
-		_make("Item", ITEM, item_code=ITEM, item_name=ITEM, item_group="Fertilizer", stock_uom="Kg" if frappe.db.exists("UOM", "Kg") else "Nos")
+		_make("Item", ITEM, item_code=ITEM, item_name=ITEM, item_group="Fertilizer", is_stock_item=1, valuation_rate=50, stock_uom="Kg" if frappe.db.exists("UOM", "Kg") else "Nos")
 		_make("Fertilizer Product", PRODUCT, product_code=PRODUCT, product_name="Test CAN", nutrient="N", item_group="Fertilizer",
 			search_terms=ITEM)
 		_make("Nutrition Profile", PROFILE, crop_name=PROFILE, section=SECTION,
@@ -55,7 +56,8 @@ class TestProgrammeBuilder(FrappeTestCase):
 				{"nutrient": "N", "application_month": "September", "percentage": 40}]}).insert(ignore_permissions=True).name
 		settings = frappe.get_single("Crop Nutrition Planning Settings")
 		settings.set("farms", [r for r in settings.farms if r.farm != FARM])
-		settings.append("farms", {"farm": FARM, "is_active": 1, "default_profile": PROFILE})
+		cls.warehouse = frappe.db.get_value("Warehouse", {"company": company, "is_group": 0}, "name")
+		settings.append("farms", {"farm": FARM, "is_active": 1, "default_profile": PROFILE, "warehouse": cls.warehouse})
 		settings.set("programme_approvers", [{"approver": "Administrator", "title": "Agronomist"}])
 		settings.require_programme_approval = 0
 		settings.save(ignore_permissions=True)
@@ -106,6 +108,44 @@ class TestProgrammeBuilder(FrappeTestCase):
 		dash = _ok(api.get_dashboard(FARM, SEASON))
 		self.assertEqual(dash["progress"][0]["total_blocks"], 1)
 		self.assertTrue(dash["monthly"])
+
+	def test_field_flow(self):
+		"""What the field phone does with a submitted programme, on a site without the old client's Material
+		Request / Employee fields: request the fertiliser from the store, see the request, record the work.
+		Its own season: block plans are named by block, product, month and season."""
+		season = "2027/2028"
+		calendar = frappe.get_doc({"doctype": "Nutrition Calendar", "season": season, "farm": FARM,
+			"fertilizer_schedule": [{"nutrient": "N", "application_month": "March", "percentage": 100}]}).insert(ignore_permissions=True).name
+		name = _ok(api.new_programme({"farm": FARM, "season": season, "crop": PROFILE, "production_calendar": calendar}))["name"]
+		for step, kw in (("pull_blocks", {}), ("load_products", {}), ("set_item", {"product": PRODUCT, "item": ITEM}),
+				("calculate", {}), ("sign", {"value": 1}), ("submit", {})):
+			_ok(api.programme_step(name, step, **kw))
+		if not frappe.db.exists("Employee", {"user_id": "Administrator"}):
+			frappe.get_doc({"doctype": "Employee", "first_name": "_Test CNP Supervisor", "gender": "Male",
+				"date_of_birth": "1990-01-01", "date_of_joining": "2020-01-01", "status": "Active", "user_id": "Administrator",
+				"company": frappe.db.get_value("Farm", FARM, "company")}).insert(ignore_permissions=True)
+		plan = frappe.get_all("Block Fertilizer Plan", filters={"fertilizer_programme": name}, fields=["name", "total_kg_required"],
+			order_by="application_month asc", limit=1)[0]
+
+		req = field.create_store_request(plan.name, plan.total_kg_required)
+		self.assertTrue(req["name"])
+		self.assertEqual(frappe.db.get_value("Material Request", req["name"], "custom_farm"), FARM)
+		again = field.create_store_request(plan.name, plan.total_kg_required)
+		self.assertEqual(again["name"], req["name"])  # no second request for the same plan
+		self.assertIn(req["name"], [r["name"] for r in field.get_store_requests(farm=FARM)])
+		self.assertIn(req["name"], [r["name"] for r in field.get_desk_store_requests(farm=FARM)])
+		self.assertGreaterEqual(field.get_home_metrics(farm=FARM)["pending_requests"], 0)
+
+		receipt = frappe.get_doc({"doctype": "Stock Entry", "stock_entry_type": "Material Receipt",
+			"company": frappe.db.get_value("Warehouse", self.warehouse, "company"),
+			"items": [{"item_code": ITEM, "qty": 1000, "t_warehouse": self.warehouse, "basic_rate": 50,
+				"cost_center": frappe.db.get_value("Production Unit", BLOCK, "cost_center")}]})
+		receipt.insert(ignore_permissions=True)
+		receipt.submit()
+		out = field.record_application(plan.name, plan.total_kg_required, application_date=frappe.utils.today())
+		self.assertEqual(out["status"], "Applied")
+		self.assertIn(frappe.db.get_value("Block Fertilizer Plan", plan.name, "status"), ("Applied", "Verified"))
+		self.assertTrue(_ok(api.get_dashboard(FARM, season))["recent"])
 
 	def test_unknown_step_and_delete(self):
 		self.assertIn("error", api.programme_step("x", "launch"))

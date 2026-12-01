@@ -106,6 +106,7 @@ def create_material_issue_request(block_fertilizer_plan, quantity, employee=None
         "set_warehouse": farm_doc.warehouse,
         "custom_farm": farm_doc.name,
         "custom_business_unit": get_business_unit_for_farm(farm_doc),
+        "custom_cost_center": cost_center,
         "custom_request_type": "Fertiliser Issuing",
         "custom_fertilizer_programme": plan.fertilizer_programme,
         "custom_block_fertilizer_plan": plan.name,

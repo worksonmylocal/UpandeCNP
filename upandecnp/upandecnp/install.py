@@ -55,7 +55,14 @@ def create_roles():
 
 
 def create_material_request_custom_field():
-    """Add the programme link field to Material Request for traceability."""
+    """Add the programme link field to Material Request for traceability, and the farm a request is for
+    (every store request is scoped by it; some sites already carry one, which is then used as it is)."""
+    if not frappe.db.has_column("Material Request", "custom_farm") and not frappe.db.exists("Custom Field", "Material Request-custom_farm"):
+        frappe.get_doc({
+            "doctype": "Custom Field", "dt": "Material Request", "fieldname": "custom_farm", "label": "Farm",
+            "fieldtype": "Link", "options": "Farm", "insert_after": "material_request_type", "in_standard_filter": 1,
+        }).insert(ignore_permissions=True)
+        print("UpandeCNP: created Material Request custom_farm field")
     fieldname = "custom_fertilizer_programme"
     if not frappe.db.exists("Custom Field", f"Material Request-{fieldname}"):
         frappe.get_doc({

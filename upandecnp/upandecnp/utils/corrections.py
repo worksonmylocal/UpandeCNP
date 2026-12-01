@@ -246,15 +246,18 @@ def _replace_store_request(cr):
 	plan = old.get("custom_block_fertilizer_plan")
 	item = old.items[0]
 	employee = item.get("employee") or cr.employee
+	has_state = frappe.db.has_column("Material Request", "workflow_state")  # only where a workflow is set up
 
 	if old.docstatus == 1:
 		old.flags.ignore_permissions = True
 		old.cancel()
-		frappe.db.set_value("Material Request", old.name, "workflow_state", "Cancelled", update_modified=False)
+		if has_state:
+			frappe.db.set_value("Material Request", old.name, "workflow_state", "Cancelled", update_modified=False)
 	else:
 		# Still in the approval queue, so it has no submitted state to cancel:
 		# mark it cancelled where everyone reads it.
-		frappe.db.set_value("Material Request", old.name, {"workflow_state": _cancelled_state(old), "status": "Cancelled"},
+		frappe.db.set_value("Material Request", old.name,
+		                    {"workflow_state": _cancelled_state(old), "status": "Cancelled"} if has_state else {"status": "Cancelled"},
 		                    update_modified=False)
 
 	from upandecnp.upandecnp.utils.integration import create_material_issue_request

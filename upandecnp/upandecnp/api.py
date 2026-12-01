@@ -12,6 +12,17 @@ from upandecnp.upandecnp.utils.farm_permissions import resolve_farm_scope
 from upandecnp.upandecnp.utils.integration import get_grouped_sum
 
 
+def _cols(doctype, fields):
+    """`fields` less any column this site does not have. Material Request's workflow_state exists only where a
+    workflow is set up, Employee's custom_farm only where HR keeps one: naming a missing column outright takes
+    the whole query down with "Unknown column"."""
+    return [f for f in fields if " " in f or frappe.db.has_column(doctype, f.split(" ")[0])]
+
+
+def _employee_farm_field():
+    return "custom_farm" if frappe.db.has_column("Employee", "custom_farm") else None
+
+
 def _current_employee():
     return frappe.db.get_value("Employee", {"user_id": frappe.session.user}, "name")
 
@@ -23,7 +34,8 @@ def _supervisor_farm(supervisor):
     CNP-level scoping of its own, and company alone is too wide - several farms
     can share one company, so a
     company-only filter mixed all four farms' staff together."""
-    return frappe.db.get_value("Employee", supervisor, "custom_farm") if supervisor else None
+    field = _employee_farm_field()
+    return frappe.db.get_value("Employee", supervisor, field) if supervisor and field else None
 
 
 def _section_scope_guard(section):
@@ -156,7 +168,7 @@ def _latest_requests_by_plan(plan_names):
     for r in frappe.get_all(
         "Material Request",
         filters={"custom_block_fertilizer_plan": ["in", list(plan_names)]},
-        fields=["name", "status", "workflow_state", "custom_block_fertilizer_plan"],
+        fields=_cols("Material Request", ["name", "status", "workflow_state", "custom_block_fertilizer_plan"]),
         order_by="creation desc",
     ):
         latest.setdefault(r.custom_block_fertilizer_plan, r)
@@ -171,7 +183,7 @@ def _attach_request_status(plans):
         req = latest.get(p["name"])
         p["request_name"] = req.name if req else None
         p["request_status"] = (
-            categorize_request_status(req.workflow_state or req.status) if req else None)
+            categorize_request_status(req.get("workflow_state") or req.status) if req else None)
     return plans
 
 
@@ -465,15 +477,15 @@ def create_store_request(block_fertilizer_plan, quantity, employee=None, client_
                 "Material Request",
                 filters={"name": ["in", mine], "docstatus": ["<", 2],
                          "custom_block_fertilizer_plan": block_fertilizer_plan},
-                fields=["name", "status", "workflow_state"], order_by="creation desc",
+                fields=_cols("Material Request", ["name", "status", "workflow_state"]), order_by="creation desc",
             ):
-                state = categorize_request_status(r.workflow_state or r.status)
+                state = categorize_request_status(r.get("workflow_state") or r.status)
                 if state not in ("Rejected", "Cancelled"):
                     return {"name": r.name, "status": state, "already_requested": True}
 
         emp = employee or _current_employee()
         mr = create_material_issue_request(block_fertilizer_plan, quantity, emp)
-        return {"name": mr.name, "status": categorize_request_status(mr.workflow_state or mr.status)}
+        return {"name": mr.name, "status": categorize_request_status(mr.get("workflow_state") or mr.status)}
 
     return _idempotent(client_request_id, _create)
 
@@ -503,8 +515,8 @@ def get_store_requests(farm=None, programme=None):
     requests = frappe.get_all(
         "Material Request",
         filters=filters,
-        fields=["name", "custom_block_fertilizer_plan", "workflow_state", "status",
-                "per_ordered", "transaction_date", "docstatus"] + extra,
+        fields=_cols("Material Request", ["name", "custom_block_fertilizer_plan", "workflow_state", "status",
+                "per_ordered", "transaction_date", "docstatus"] + extra),
         order_by="creation desc",
         limit_page_length=100,
     )
@@ -525,7 +537,7 @@ def get_store_requests(farm=None, programme=None):
             # it" shows up on the request, so it has to be read separately.
             category = "Issued"
         else:
-            category = categorize_request_status(r.workflow_state or r.status)
+            category = categorize_request_status(r.get("workflow_state") or r.status)
         result.append({
             "name": r.name,
             "block": plan.block if plan else None,
@@ -831,7 +843,7 @@ def get_available_employees_for_team(search=None, limit=50):
     filters = {"status": "Active", "custom_field_supervisor": ["is", "not set"]}
     farm = _supervisor_farm(supervisor)
     if farm:
-        filters["custom_farm"] = farm
+        filters[_employee_farm_field()] = farm
     else:
         company = frappe.db.get_value("Employee", supervisor, "company") if supervisor else None
         if company:
@@ -900,13 +912,13 @@ def add_applicators(employees, block=None):
     for employee in employees:
         row = frappe.db.get_value(
             "Employee", employee,
-            ["name", "employee_name", "status", "custom_field_supervisor", "custom_farm"],
+            _cols("Employee", ["name", "employee_name", "status", "custom_field_supervisor", "custom_farm"]),
             as_dict=True,
         )
         if not row or row.status != "Active":
             failed.append({"employee": employee, "reason": "not an active employee"})
             continue
-        if supervisor_farm and row.custom_farm and row.custom_farm != supervisor_farm:
+        if supervisor_farm and row.get("custom_farm") and row.custom_farm != supervisor_farm:
             failed.append({"employee": row.employee_name or employee,
                            "reason": f"belongs to {row.custom_farm}, not {supervisor_farm}"})
             continue
@@ -939,12 +951,12 @@ def add_applicator(employee):
 
     row = frappe.db.get_value(
         "Employee", {"name": employee, "status": "Active"},
-        ["custom_field_supervisor", "custom_farm"], as_dict=True,
+        _cols("Employee", ["custom_field_supervisor", "custom_farm"]), as_dict=True,
     )
     if not row:
         frappe.throw("That employee doesn't exist or isn't active.")
 
-    if supervisor_farm and row.custom_farm and row.custom_farm != supervisor_farm:
+    if supervisor_farm and row.get("custom_farm") and row.custom_farm != supervisor_farm:
         frappe.throw(f"That employee belongs to {row.custom_farm}, not {supervisor_farm}.")
 
     current_supervisor = row.custom_field_supervisor
@@ -1920,6 +1932,9 @@ def get_available_farms():
     """Return the list of distinct custom_farm values on Block warehouses, for the sync dialog."""
     from upandecnp.upandecnp.utils.farm_permissions import module_scope_farm
 
+    if not frappe.db.has_column("Warehouse", "custom_farm"):
+        # no farm on warehouses here: the farms that plan crop nutrition
+        return [f.name for f in production.active_farms() if not module_scope_farm() or f.name == module_scope_farm()]
     farms = frappe.db.sql("""
         SELECT DISTINCT custom_farm FROM `tabWarehouse`
         WHERE warehouse_type = 'Block' AND custom_farm IS NOT NULL AND custom_farm != ''
@@ -2801,11 +2816,13 @@ def get_desk_store_requests(farm=None, limit=200):
     corrected_select = ("mr.custom_corrected as corrected" if frappe.db.has_column("Material Request", "custom_corrected")
                         else "0 as corrected")
     emp_select = f"mri.{emp_col} as employee" if emp_col else "null as employee"
+    state_select = ("mr.workflow_state" if frappe.db.has_column("Material Request", "workflow_state")
+                    else "null as workflow_state")
     emp_name_select = (f"mri.{emp_name_col} as employee_name"
                        if emp_name_col else "null as employee_name")
 
     rows = frappe.db.sql(f"""
-        select mr.name, mr.transaction_date, mr.workflow_state, mr.status,
+        select mr.name, mr.transaction_date, {state_select}, mr.status,
                mr.docstatus, mr.per_ordered, mr.custom_block_fertilizer_plan as plan,
                bfp.block, bfp.section, bfp.application_month,
                mri.item_code, mri.qty, {emp_select}, {emp_name_select}, {corrected_select}
@@ -3625,11 +3642,11 @@ def get_correctable(programme=None):
         for r in frappe.get_all(
             "Material Request",
             filters={"name": ["in", mine], "docstatus": ["<", 2], "transaction_date": [">=", since]},
-            fields=["name", "custom_block_fertilizer_plan", "transaction_date", "workflow_state", "status",
-                    "per_ordered", "docstatus", "custom_corrected"],
+            fields=_cols("Material Request", ["name", "custom_block_fertilizer_plan", "transaction_date", "workflow_state", "status",
+                    "per_ordered", "docstatus", "custom_corrected"]),
             order_by="creation desc", limit_page_length=60,
         ):
-            state = categorize_request_status(r.workflow_state or r.status)
+            state = categorize_request_status(r.get("workflow_state") or r.status)
             if state in ("Cancelled", "Rejected") or _is_issued(r) or C._issued(r.name):
                 continue
             item = frappe.db.get_value("Material Request Item", {"parent": r.name},
