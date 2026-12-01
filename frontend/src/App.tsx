@@ -12,6 +12,7 @@ import { Settings } from "@/pages/Settings";
 import { RecordsPage } from "@/pages/RecordsPage";
 import { Blocks } from "@/pages/Blocks";
 import { Attendance } from "@/pages/Attendance";
+import { Programmes } from "@/pages/Programmes";
 import { RecordHost } from "@/components/record/RecordHost";
 import { RECORD_PAGES } from "@/lib/pages";
 
@@ -43,6 +44,7 @@ export function App() {
   else if (view === "settings") main = <Settings />;
   else if (view === "blocks") main = <Blocks farm={farm} productionUrl={state.boot.production_url} />;
   else if (view === "attendance") main = <Attendance farm={farm} />;
+  else if (view === "programmes") main = <Programmes boot={state.boot} farm={farm} p={route.p} go={(p) => go("programmes", undefined, p)} />;
   else if (RECORD_PAGES[view]) main = <RecordsPage key={view} def={RECORD_PAGES[view]!} farm={farm} />;
   else main = <Overview boot={state.boot} farm={farm} onFarm={(f) => go("overview", f)} />;
 

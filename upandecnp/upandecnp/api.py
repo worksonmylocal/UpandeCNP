@@ -2549,7 +2549,7 @@ def desk_send_for_review(programme):
     doc = frappe.get_doc("Fertilizer Programme", programme)
     apply_workflow(doc, SEND)
     doc.reload()
-    return {"workflow_state": doc.workflow_state}
+    return {"workflow_state": doc.get("workflow_state")}
 
 
 @frappe.whitelist()
@@ -2600,7 +2600,7 @@ def desk_submit_programme(programme):
         return {"docstatus": 1, "already": True}
     doc.submit()
     doc.reload()
-    return {"docstatus": doc.docstatus, "workflow_state": doc.workflow_state}
+    return {"docstatus": doc.docstatus, "workflow_state": doc.get("workflow_state")}
 
 
 @frappe.whitelist()

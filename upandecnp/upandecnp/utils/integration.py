@@ -66,7 +66,10 @@ def get_business_unit_for_farm(farm_doc):
     """Business Unit isn't linked to Farm in the schema - match on the farm
     name appearing in the business unit label, scoped to the same company.
     Returns None (left for the approver to fill in) when nothing matches
-    rather than guessing."""
+    rather than guessing. None too on a site whose Business Unit has no such
+    label (or no Business Unit at all)."""
+    if not farm_doc or not frappe.db.has_column("Business Unit", "business_unit"):
+        return None
     return frappe.db.get_value(
         "Business Unit",
         {"company": get_farm_company(farm_doc.name), "business_unit": ["like", f"%{farm_doc.name}%"]},
@@ -333,6 +336,8 @@ def create_material_requests_for_programme(programme_name):
             "company": company,
             "custom_farm": farm_doc.name if farm_doc else None,
             "custom_business_unit": business_unit,
+            # sites that ask for the cost centre on the request itself (a mandatory custom field) get the block's
+            "custom_cost_center": cost_center,
             "custom_request_type": "Fertiliser Issuing",
             "custom_fertilizer_programme": programme_name,
             "items": items,

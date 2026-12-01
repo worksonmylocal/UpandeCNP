@@ -4,7 +4,8 @@ import { KpiCard, KpiGrid } from "@/components/KpiCard";
 import { FilterSelect } from "@/components/FilterSelect";
 import { RefreshButton } from "@/components/RefreshButton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getOverview, isError, type Boot, type Overview as Data, type PlanRow } from "@/lib/api";
+import { getDashboard, getOverview, isError, type Boot, type Dashboard, type Overview as Data, type PlanRow } from "@/lib/api";
+import { OverviewPanels } from "@/pages/OverviewPanels";
 
 const kg = (n: number) => `${Math.round(n || 0).toLocaleString()} kg`;
 const money = (n: number) => Math.round(n || 0).toLocaleString();
@@ -49,8 +50,10 @@ export function Overview({ boot, farm, onFarm }: { boot: Boot; farm: string | nu
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [panels, setPanels] = useState<Dashboard | null>(null);
   const load = () => {
     setLoading(true);
+    void getDashboard(farm, season || null).then((r) => setPanels(isError(r) ? null : r));
     void getOverview(farm, season || null).then((r) => {
       setLoading(false);
       if (isError(r)) setError(r.error);
@@ -96,6 +99,7 @@ export function Overview({ boot, farm, onFarm }: { boot: Boot; farm: string | nu
         <Plans title="Due next" hint="Block plans due in the next 30 days." rows={data?.due.upcoming ?? []} empty="Nothing due in the next 30 days." />
         <Plans title="Overdue" hint="Block plans whose month has passed without an application." rows={data?.due.overdue ?? []} empty="Nothing overdue." />
       </div>
+      <OverviewPanels data={panels} loading={loading} />
     </PageShell>
   );
 }

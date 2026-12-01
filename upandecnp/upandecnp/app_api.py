@@ -14,20 +14,24 @@ from upandecnp.upandecnp import production
 
 SETTINGS = "Crop Nutrition Planning Settings"
 MANAGE_ROLES = {"System Manager", "CNP Farm Manager"}
+SAVEPOINT = "cnp_app_call"
 
 
 def run(fn):
 	"""Envelope: the function's dict, or {"error": msg} with the transaction rolled back."""
 	@functools.wraps(fn)
 	def wrapper(*args, **kwargs):
+		# Back to a savepoint, not the whole transaction: what the call did is undone, what came before it stays
+		# (the same thing in a request; in a test it keeps the fixtures).
+		frappe.db.savepoint(SAVEPOINT)
 		try:
 			out = fn(*args, **kwargs)
 			return out if isinstance(out, dict) else {"data": out}
 		except frappe.PermissionError as e:
-			frappe.db.rollback()
+			frappe.db.rollback(save_point=SAVEPOINT)
 			return {"error": str(e) or _("You do not have permission to do that.")}
 		except frappe.ValidationError as e:
-			frappe.db.rollback()
+			frappe.db.rollback(save_point=SAVEPOINT)
 			return {"error": frappe.utils.strip_html(str(e)) or _("That could not be saved.")}
 	return wrapper
 
@@ -114,7 +118,7 @@ def save_settings(data):
 # doctype -> (fields listed, fields searched, farm field, order). frappe.get_list applies the same permission
 # rules as the desk (the farm-role scoping included), so a page shows exactly what the desk list would.
 LISTS = {
-	"Fertilizer Programme": (["name", "farm", "season", "scope_type", "programme_type", "crop", "docstatus", "modified"], ["name", "season"], "farm", "modified desc"),
+	"Fertilizer Programme": (["name", "farm", "season", "scope_type", "programme_type", "crop", "docstatus", "workflow_state", "modified"], ["name", "season"], "farm", "modified desc"),
 	"Block Fertilizer Plan": (["name", "block", "section", "season", "application_month", "fertilizer_product_name", "total_kg_required", "status", "progress", "fertilizer_programme"], ["name", "block", "fertilizer_product_name", "fertilizer_programme"], "farm", "modified desc"),
 	"Fertilizer Application": (["name", "application_date", "block", "fertilizer_product_name", "planned_quantity_kg", "actual_quantity_applied_kg", "variance_kg", "supervisor_name", "docstatus"], ["name", "block", "fertilizer_product_name", "supervisor_name"], "farm", "application_date desc"),
 	"Fertilizer Store Request": (["name", "request_date", "block", "fertilizer_product_name", "quantity_requested_kg", "status", "docstatus"], ["name", "block", "fertilizer_product_name"], "farm", "modified desc"),
@@ -167,3 +171,202 @@ def list_attendance(farm=None, date=None):
 	return {"rows": frappe.get_list("Casual Labour Attendance", filters=filters,
 		fields=["name", "employee", "employee_name", "date", "status", "farm", "note", "marked_by"], order_by="employee_name asc",
 		limit_page_length=500)}
+
+
+# -- the programme builder: a programme is made, calculated, signed off and sent to the field from the app ---
+
+MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+	"November", "December"]
+
+
+def _programme(name, perm="read"):
+	doc = frappe.get_doc("Fertilizer Programme", name)
+	doc.check_permission(perm)
+	return doc
+
+
+def _transitions(doc):
+	"""The approval workflow's next actions for this user ([] when approval is off or nothing applies)."""
+	from upandecnp.upandecnp.utils.approval import approval_required
+	if not approval_required() or not frappe.db.has_column("Fertilizer Programme", "workflow_state"):
+		return []
+	from frappe.model.workflow import get_transitions
+	try:
+		return [t.get("action") for t in get_transitions(doc)]
+	except frappe.ValidationError:
+		return []
+
+
+def _detail(name):
+	from upandecnp.upandecnp.utils.approval import approval_required
+	doc = _programme(name)
+	out = cnp._build_programme_detail(name)
+	crop = frappe.get_cached_doc("Nutrition Profile", doc.crop) if doc.crop else None
+	options = []
+	for rule in (crop.get("nutrient_rules") if crop else []) or []:
+		if rule.product and rule.product not in options:
+			options.append(rule.product)
+	out.update({
+		"scope_type": doc.scope_type, "scope_section": doc.scope_section, "scope_block": doc.scope_block,
+		"programme_type": doc.get("programme_type") or "Standard", "single_product": doc.get("single_product"),
+		"product_options": options,
+		"approval_required": approval_required(),
+		"transitions": _transitions(doc) if doc.docstatus == 0 else [],
+		"can_write": bool(frappe.has_permission("Fertilizer Programme", "write", doc)),
+		"can_delete": bool(frappe.has_permission("Fertilizer Programme", "delete", doc)) and doc.docstatus == 0,
+		"can_submit": bool(frappe.has_permission("Fertilizer Programme", "submit", doc)),
+	})
+	return out
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def get_programme(name):
+	"""One programme as the builder shows it: its steps, products, sign-offs and what can be done next."""
+	return _detail(name)
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def programme_form(farm=None):
+	"""What a new programme is chosen from: the farm's sections and blocks, nutrition profiles, calendars,
+	the seasons and the months."""
+	return {
+		"profiles": frappe.get_list("Nutrition Profile", fields=["name", "crop_name", "section"], order_by="crop_name asc",
+			limit_page_length=0),
+		"calendars": frappe.get_list("Nutrition Calendar", filters={"farm": farm} if farm else {},
+			fields=["name", "farm", "season"], order_by="modified desc", limit_page_length=0),
+		"sections": [{"name": s.name, "label": s.section_name} for s in production.sections(farm)] if farm else [],
+		"blocks": frappe.get_all("Production Unit", filters={"farm": farm, "is_group": 0, "status": ("!=", "Retired")},
+			fields=["name", "unit_name as label", "parent_production_unit as section"], order_by="unit_name asc") if farm else [],
+		"default_profile": production.farm_settings(farm).get("default_profile") if farm else None,
+		"months": MONTHS,
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def new_programme(data):
+	"""Start a draft programme from the builder's form; the steps then run on it."""
+	data = frappe.parse_json(data) if isinstance(data, str) else (data or {})
+	frappe.has_permission("Fertilizer Programme", "create", throw=True)
+	keep = ("farm", "season", "crop", "scope_type", "scope_section", "scope_block", "period_type", "start_month",
+		"end_month", "production_calendar")
+	doc = frappe.new_doc("Fertilizer Programme")
+	doc.update({k: data.get(k) or None for k in keep if data.get(k)})
+	doc.programme_type = "Standard"
+	doc.scope_type = doc.scope_type or "Entire Farm"
+	doc.period_type = doc.period_type or "Full Year"
+	doc.insert()
+	return {"name": doc.name}
+
+
+STEPS = ("pull_blocks", "load_products", "set_item", "calculate", "sign", "send", "workflow", "submit", "delete")
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def programme_step(name, step, product=None, item=None, value=None, approver=None, action=None):
+	"""Run one step of the builder on a draft programme and answer with the programme as it now stands.
+	Every step is the older api.py function the desk used, behind the same permission checks."""
+	if step not in STEPS:
+		frappe.throw(_("Unknown step {0}.").format(step))
+	if step == "sign":
+		_programme(name)
+		cnp.desk_set_sign_off(name, value, approver)
+	elif step == "delete":
+		_programme(name, "delete")
+		cnp.desk_delete_draft(name)
+		return {"deleted": name}
+	elif step == "workflow":
+		from frappe.model.workflow import apply_workflow
+		doc = _programme(name)
+		if action not in _transitions(doc):
+			frappe.throw(_("{0} is not open to you on this programme.").format(action), frappe.PermissionError)
+		apply_workflow(doc, action)
+	elif step == "submit":
+		doc = _programme(name, "submit")
+		if _transitions(doc):
+			frappe.throw(_("This programme goes through approval: use the approval actions instead."))
+		cnp.desk_submit_programme(name)
+	else:
+		doc = _programme(name, "write")
+		if doc.docstatus != 0:
+			frappe.throw(_("Only a draft programme can be changed."))
+		if step == "pull_blocks":
+			cnp.desk_pull_blocks(name)
+		elif step == "load_products":
+			cnp.load_programme_products(name, product)
+		elif step == "set_item":
+			cnp.set_product_item(name, product, item)
+		elif step == "calculate":
+			cnp.desk_calculate(name)
+		elif step == "send":
+			cnp.desk_send_for_review(name)
+	return _detail(name)
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def product_choices(name, product):
+	"""The Items a product can be drawn from, with stock, and the nutrient rule that applies."""
+	_programme(name)
+	return cnp.get_product_choices(name, product)
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def rate_grid(name):
+	"""Kg/ha per block and product, from the calculation, by section."""
+	_programme(name)
+	return cnp.desk_get_rate_grid(name)
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def save_rates(name, rates):
+	"""The agronomist's rate overrides, spread over each block's months as the calendar split them."""
+	_programme(name, "write")
+	cnp.desk_save_rates(name, rates)
+	return _detail(name)
+
+
+# -- the dashboard: everything recorded and everything coming from production, on one page -----------------
+
+def _safe(fn, *args, **kwargs):
+	"""One panel failing (a farm with no calendar, an old site) leaves the rest of the dashboard standing."""
+	try:
+		return fn(*args, **kwargs)
+	except Exception:
+		frappe.log_error(title=f"Crop Nutrition dashboard: {fn.__name__}")
+		return None
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def get_dashboard(farm=None, season=None):
+	"""The panels below the headline figures: month by month, by product, stock, leaf, progress, variance,
+	the latest applications and the store requests waiting."""
+	season = season or None
+	return {
+		"monthly": _safe(cnp.get_monthly_breakdown, season=season, farm=farm) or [],
+		"products": _safe(cnp.get_product_breakdown, season=season, farm=farm) or [],
+		"stock": _safe(cnp.get_stock_levels, farm=farm) or [],
+		"leaf": _safe(cnp.get_leaf_deficiency_summary, season=season, farm=farm) or [],
+		"progress": _safe(cnp.get_block_progress, farm=farm, season=season) or [],
+		"variance": (_safe(cnp.get_variance_alerts, farm=farm, season=season) or [])[:10],
+		"recent": _safe(cnp.get_recent_activity, farm=farm) or [],
+		"attendance": _attendance_today(farm),
+	}
+
+
+def _attendance_today(farm):
+	filters = {"date": frappe.utils.today()}
+	if farm:
+		filters["farm"] = farm
+	if not frappe.has_permission("Casual Labour Attendance", "read"):
+		return None
+	out = {}
+	for status in frappe.get_list("Casual Labour Attendance", filters=filters, pluck="status", limit_page_length=0):
+		out[status] = out.get(status, 0) + 1
+	return out
