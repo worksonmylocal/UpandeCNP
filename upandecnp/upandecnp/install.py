@@ -2,6 +2,7 @@ import frappe
 
 
 def after_install():
+    ensure_section_flag()
     create_roles()
     create_material_request_custom_field()
     create_correction_support()
@@ -144,3 +145,18 @@ def set_site_config():
     from frappe.installer import update_site_config
     update_site_config("ignore_csrf", 1)
     print("UpandeCNP: set ignore_csrf")
+
+def ensure_section_flag():
+    """The switch that puts Crop Nutrition in production's sidebar for a section: a Check on Production
+    Section, added by this app (production knows nothing about it - see hooks.production_nav). Idempotent;
+    runs on install and on every migrate."""
+    from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+    if not frappe.db.exists("DocType", "Production Section"):
+        return
+    if frappe.db.exists("Custom Field", "Production Section-uses_crop_nutrition"):
+        return
+    create_custom_fields({"Production Section": [{
+        "fieldname": "uses_crop_nutrition", "fieldtype": "Check", "label": "Uses crop nutrition",
+        "insert_after": "enabled", "default": "0",
+        "description": "Shows Crop Nutrition (UpandeCNP) in this section's sidebar: programmes, plans, applications and leaf analysis.",
+    }]}, ignore_validate=True)

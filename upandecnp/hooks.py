@@ -12,6 +12,20 @@ app_license = "mit"
 # links to it when it is installed (upande_production.api.production.get_bootstrap).
 required_apps = ["upande_production"]
 
+# Crop Nutrition's entries in production's sidebar (read by upande_production.api.production.plugin_nav from
+# installed apps only). Shown on sections with "Uses crop nutrition" on, to users who can read the doctype.
+# Desk pages for now; they move to /nutrition_app#/{crop_key}/... when the app's own frontend lands.
+_NAV = dict(group="Crop Nutrition", section_flag="uses_crop_nutrition")
+production_nav = [
+    dict(_NAV, label="Programmes", icon="sprout", url="/app/fertilizer-programme", doctype="Fertilizer Programme"),
+    dict(_NAV, label="Block plans", icon="calendar", url="/app/block-fertilizer-plan", doctype="Block Fertilizer Plan"),
+    dict(_NAV, label="Applications", icon="clipboard", url="/app/fertilizer-application", doctype="Fertilizer Application"),
+    dict(_NAV, label="Leaf analysis", icon="leaf", url="/app/leaf-analysis", doctype="Leaf Analysis"),
+    dict(_NAV, label="Nutrition profiles", icon="flask", url="/app/nutrition-profile?section={section}", doctype="Nutrition Profile"),
+    dict(_NAV, label="Nutrition calendar", icon="calendar", url="/app/nutrition-calendar", doctype="Nutrition Calendar"),
+    dict(_NAV, label="Nutrition settings", icon="settings", url="/app/crop-nutrition-planning-settings", doctype="Crop Nutrition Planning Settings"),
+]
+
 # Each item in the list will be shown as an app in the apps page
 # add_to_apps_screen = [
 # 	{
@@ -220,6 +234,7 @@ doc_events = {
 # Runs on every `bench migrate`. No data is seeded here (or anywhere in code): farms, units and varieties
 # are production's, and each site enters its own profiles, calendars and analyses.
 after_migrate = [
+    "upandecnp.upandecnp.install.ensure_section_flag",
     # The approval chain has one transition per farm, so it is rebuilt rather
     # than frozen into a fixture - a farm added later gets its manager step
     # without a release.
