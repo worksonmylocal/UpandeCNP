@@ -1,0 +1,34 @@
+{
+  "index.html": {
+    "file": "cnp-ck6coQYC.js",
+    "name": "index",
+    "src": "index.html",
+    "isEntry": true,
+    "assets": [
+      "assets/poppins-400-cpxAROuN.woff2",
+      "assets/poppins-500-C8OXljZJ.woff2",
+      "assets/poppins-600-zEkxB9Mr.woff2",
+      "assets/poppins-700-Qrb0O0WB.woff2"
+    ]
+  },
+  "src/assets/fonts/poppins-400.woff2": {
+    "file": "assets/poppins-400-cpxAROuN.woff2",
+    "src": "src/assets/fonts/poppins-400.woff2"
+  },
+  "src/assets/fonts/poppins-500.woff2": {
+    "file": "assets/poppins-500-C8OXljZJ.woff2",
+    "src": "src/assets/fonts/poppins-500.woff2"
+  },
+  "src/assets/fonts/poppins-600.woff2": {
+    "file": "assets/poppins-600-zEkxB9Mr.woff2",
+    "src": "src/assets/fonts/poppins-600.woff2"
+  },
+  "src/assets/fonts/poppins-700.woff2": {
+    "file": "assets/poppins-700-Qrb0O0WB.woff2",
+    "src": "src/assets/fonts/poppins-700.woff2"
+  },
+  "style.css": {
+    "file": "cnp-L59J4xRo.css",
+    "src": "style.css"
+  }
+}
