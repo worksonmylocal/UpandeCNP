@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Upande Crop Nutrition</title>
+		<link rel="icon" type="image/png" href="/assets/upandecnp/images/upande-logo.png" />
+		<link rel="apple-touch-icon" href="/assets/upandecnp/images/upande-logo.png" />
+		<!-- Poppins is self-hosted via @font-face in the bundled cnp_css. -->
+		<link rel="stylesheet" href="{{ cnp_css }}" />
+
+		<style>
+			.navbar.navbar-light { display: none !important; }
+			.web-footer { display: none !important; }
+			html, body { height: 100%; margin: 0; padding: 0; background: #fbfaf6; }
+			body { overflow: hidden; }
+			#cnp-root { height: 100vh; width: 100%; overflow: auto;
+				font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+			.page-content, .container, main.container { max-width: none !important; padding: 0 !important; margin: 0 !important; }
+
+			/* The cover that holds the screen while the bundle loads.
+			   Inline, and before the stylesheet link resolves, because its whole
+			   job is to be on screen in the first frame — a splash that arrives
+			   with the CSS arrives after the thing it was meant to hide. */
+			.cnp-splash {
+				position: fixed; inset: 0; z-index: 2147483000;
+				display: flex; align-items: center; justify-content: center;
+				/* White, like Frappe's own splash — the cover belongs to the
+				   crossing between the two apps, not to either one's paper. */
+				background: #ffffff;
+				transition: opacity 280ms ease;
+			}
+			/* The looping Crop Nutrition loader on nothing, no box. */
+			.cnp-splash img { width: 106px; height: auto; display: block; }
+			.cnp-splash.cnp-leaving { opacity: 0; pointer-events: none; }
+		</style>
+	</head>
+	<body>
+		<div id="cnp-root"></div>
+		<div class="cnp-splash" id="cnp-splash">
+			<img id="cnp-splash-mark" src="/assets/upandecnp/images/cnp_logo_loader.svg" alt="Upande Crop Nutrition" />
+		</div>
+
+		<script type="application/json" id="cnp-bootstrap">{{ bootstrap_json | safe }}</script>
+		<script>
+			(function () {
+				var bootEl = document.getElementById("cnp-bootstrap");
+				var boot = {};
+				try { boot = JSON.parse(bootEl.textContent || "{}"); } catch (_) {}
+				window.CNP = {
+					csrf_token: boot.csrf_token || window.csrf_token || "",
+					bootstrap: boot
+				};
+			})();
+		</script>
+		<script type="module" src="{{ cnp_js }}"></script>
+	</body>
+</html>

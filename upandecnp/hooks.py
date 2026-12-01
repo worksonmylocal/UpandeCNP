@@ -14,16 +14,17 @@ required_apps = ["upande_production"]
 
 # Crop Nutrition's entries in production's sidebar (read by upande_production.api.production.plugin_nav from
 # installed apps only). Shown on sections with "Uses crop nutrition" on, to users who can read the doctype.
-# Desk pages for now; they move to /nutrition_app#/{crop_key}/... when the app's own frontend lands.
+# Pages built in the app (/nutrition_app) open there; the rest open their desk pages until they are built.
 _NAV = dict(group="Crop Nutrition", section_flag="uses_crop_nutrition")
 production_nav = [
+    dict(_NAV, label="Overview", icon="chart", url="/nutrition_app#/overview", doctype="Fertilizer Programme"),
     dict(_NAV, label="Programmes", icon="sprout", url="/app/fertilizer-programme", doctype="Fertilizer Programme"),
     dict(_NAV, label="Block plans", icon="calendar", url="/app/block-fertilizer-plan", doctype="Block Fertilizer Plan"),
     dict(_NAV, label="Applications", icon="clipboard", url="/app/fertilizer-application", doctype="Fertilizer Application"),
     dict(_NAV, label="Leaf analysis", icon="leaf", url="/app/leaf-analysis", doctype="Leaf Analysis"),
     dict(_NAV, label="Nutrition profiles", icon="flask", url="/app/nutrition-profile?section={section}", doctype="Nutrition Profile"),
     dict(_NAV, label="Nutrition calendar", icon="calendar", url="/app/nutrition-calendar", doctype="Nutrition Calendar"),
-    dict(_NAV, label="Nutrition settings", icon="settings", url="/app/crop-nutrition-planning-settings", doctype="Crop Nutrition Planning Settings"),
+    dict(_NAV, label="Nutrition settings", icon="settings", url="/nutrition_app#/settings", doctype="Crop Nutrition Planning Settings"),
 ]
 
 # Each item in the list will be shown as an app in the apps page

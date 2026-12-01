@@ -1,0 +1,52 @@
+import { useCallback, useEffect, useState } from "react";
+import { AppSidebar } from "@/components/AppSidebar";
+import { ToastProvider } from "@/components/Toast";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { PageSkeleton } from "@/components/Loading";
+import { getBootstrap, isError, type Boot } from "@/lib/api";
+import { READY } from "@/lib/nav";
+import { useRoute, type View } from "@/lib/router";
+import { Overview } from "@/pages/Overview";
+import { Settings } from "@/pages/Settings";
+
+type State = { status: "loading" } | { status: "error"; error: string } | { status: "ready"; boot: Boot };
+
+export function App() {
+  const [route, go] = useRoute();
+  const [state, setState] = useState<State>({ status: "loading" });
+  const load = useCallback(() => {
+    setState({ status: "loading" });
+    void getBootstrap().then((r) => setState(isError(r) ? { status: "error", error: r.error } : { status: "ready", boot: r }));
+  }, []);
+  useEffect(load, [load]);
+
+  const boot = state.status === "ready" ? state.boot : null;
+  // a farm the user may not see (or none) falls back to every farm they may see
+  const farm = boot && route.farm && boot.farms.includes(route.farm) ? route.farm : null;
+  let view: View = READY.includes(route.view) ? route.view : "overview";
+  if (view === "settings" && boot && !boot.can_manage) view = "overview";
+
+  let main: React.ReactNode;
+  if (state.status === "loading") main = <PageSkeleton title="Crop Nutrition" eyebrow="Crop Nutrition" />;
+  else if (state.status === "error")
+    main = (
+      <div className="p-8 text-sm text-[var(--sd-muted)]">
+        {state.error} <button type="button" className="underline" onClick={load}>Try again</button>
+      </div>
+    );
+  else if (view === "settings") main = <Settings />;
+  else main = <Overview boot={state.boot} farm={farm} onFarm={(f) => go("overview", f)} />;
+
+  return (
+    <TooltipProvider delayDuration={200}>
+      <ToastProvider>
+        <SidebarProvider>
+          <AppSidebar view={view} farm={farm} canManage={!!boot?.can_manage} productionUrl={boot?.production_url ?? "/production_app"}
+            onNavigate={(v) => go(v)} />
+          <SidebarInset className="min-w-0">{main}</SidebarInset>
+        </SidebarProvider>
+      </ToastProvider>
+    </TooltipProvider>
+  );
+}
