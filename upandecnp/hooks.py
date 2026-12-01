@@ -27,15 +27,14 @@ production_nav = [
 ]
 
 # Each item in the list will be shown as an app in the apps page
-# add_to_apps_screen = [
-# 	{
-# 		"name": "upandecnp",
-# 		"logo": "/assets/upandecnp/logo.png",
-# 		"title": "UpandeCNP",
-# 		"route": "/upandecnp",
-# 		"has_permission": "upandecnp.api.permission.has_app_permission"
-# 	}
-# ]
+add_to_apps_screen = [
+	{
+		"name": "upandecnp",
+		"logo": "/assets/upandecnp/images/cnp_logo.svg",
+		"title": "Crop Nutrition",
+		"route": "/app/upandecnp",
+	}
+]
 
 # Includes in <head>
 # ------------------
@@ -357,6 +356,8 @@ fixtures = [
     # The workspace is a single Custom HTML Block; ship the block with it, or a
     # fresh site syncs a workspace pointing at something that isn't there.
     {"dt": "Custom HTML Block", "filters": [["name", "=", "UpandeCNP Navigation"]]},
+    # The desk icon, opening the Crop Nutrition sidebar (workspace_sidebar/crop_nutrition.json).
+    {"doctype": "Desktop Icon", "filters": [["name", "in", ["Crop Nutrition"]]]},
     # Fertilizer Store Request Workflow itself is no longer shipped as an
     # active fixture - the DocType it runs on is superseded by Material
     # Request and holds no rows (see upandecnp.patches - F-09). The states

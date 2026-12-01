@@ -33,7 +33,7 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Farm Block",
+   "label": "Blocks",
    "link_count": 0,
    "link_to": "Production Unit",
    "link_type": "DocType",
@@ -127,7 +127,7 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "CNP Farm",
+   "label": "Farms",
    "link_count": 0,
    "link_to": "Farm",
    "link_type": "DocType",
@@ -137,7 +137,7 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Section",
+   "label": "Sections",
    "link_count": 0,
    "link_to": "Production Unit",
    "link_type": "DocType",
@@ -155,7 +155,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-01 12:21:13.258607",
+ "modified": "2026-12-01 12:53:00.000000",
  "modified_by": "Administrator",
  "module": "UpandeCNP",
  "name": "UpandeCNP",

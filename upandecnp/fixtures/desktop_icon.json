@@ -1,0 +1,22 @@
+[
+ {
+  "app": "upandecnp",
+  "bg_color": "green",
+  "docstatus": 0,
+  "doctype": "Desktop Icon",
+  "hidden": 0,
+  "icon": "sprout",
+  "icon_type": "App",
+  "label": "Crop Nutrition",
+  "link": null,
+  "link_type": "Workspace Sidebar",
+  "logo_url": "/assets/upandecnp/images/cnp_logo.svg",
+  "modified": "2026-12-01 12:53:00.000000",
+  "name": "Crop Nutrition",
+  "parent_icon": null,
+  "restrict_removal": 0,
+  "roles": [],
+  "standard": 0,
+  "link_to": "Crop Nutrition"
+ }
+]
