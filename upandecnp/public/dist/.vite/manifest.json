@@ -1,9 +1,12 @@
 {
   "index.html": {
-    "file": "cnp-ck6coQYC.js",
+    "file": "cnp-BCcLKO5A.js",
     "name": "index",
     "src": "index.html",
     "isEntry": true,
+    "dynamicImports": [
+      "src/components/record/RecordModal.tsx"
+    ],
     "assets": [
       "assets/poppins-400-cpxAROuN.woff2",
       "assets/poppins-500-C8OXljZJ.woff2",
@@ -27,8 +30,17 @@
     "file": "assets/poppins-700-Qrb0O0WB.woff2",
     "src": "src/assets/fonts/poppins-700.woff2"
   },
+  "src/components/record/RecordModal.tsx": {
+    "file": "chunks/RecordModal-DvJilBSO.js",
+    "name": "RecordModal",
+    "src": "src/components/record/RecordModal.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
   "style.css": {
-    "file": "cnp-L59J4xRo.css",
+    "file": "cnp-C50yuuhD.css",
     "src": "style.css"
   }
 }
