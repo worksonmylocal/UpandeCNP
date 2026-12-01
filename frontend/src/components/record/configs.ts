@@ -46,6 +46,7 @@ export const CONFIGS: Record<string, RecordConfig> = {
   "Fertilizer Budget": { headline: () => ["farm", "fertilizer_programme"] },
   "Leaf Analysis": { headline: () => ["block", "season", "sampling_date", "laboratory"] },
   "Nutrition Profile": { headline: () => ["section", "field_crop", "item"] },
+  "Fertigation Programme": { headline: () => ["section", "variety", "farm", "is_active"] },
   "Nutrition Calendar": { headline: () => ["farm", "season"] },
   "Fertilizer Product": { headline: () => ["product_code", "nutrient", "item_group"] },
   "Leaf Analysis Norm": {},

@@ -20,6 +20,7 @@ function cell(c: Col, v: Row[string]) {
     case "number": return Number(v).toLocaleString();
     case "pct": return `${Math.round(Number(v))}%`;
     case "date": return new Date(String(v)).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    case "check": return Number(v) ? "Yes" : "No";
     case "status": {
       const t = c.field === "docstatus" ? DOCSTATUS[Number(v)] ?? String(v) : String(v);
       return <span className="rounded-full bg-[var(--sd-card)] px-2 py-0.5 text-[11.5px] font-medium">{t}</span>;

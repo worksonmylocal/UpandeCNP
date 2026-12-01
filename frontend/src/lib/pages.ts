@@ -1,7 +1,7 @@
 /** Every record type's page: the doctype is the backend, the work happens here. */
 import type { View } from "@/lib/router";
 
-export type ColKind = "text" | "kg" | "number" | "date" | "status" | "pct" | "money";
+export type ColKind = "text" | "kg" | "number" | "date" | "status" | "pct" | "money" | "check";
 export interface Col {
   field: string;
   label: string;
@@ -88,5 +88,11 @@ export const RECORD_PAGES: Partial<Record<View, RecordsPageDef>> = {
     description: "The fertilisers a programme can use, by the nutrient they carry, and how their stock items are found.",
     columns: [{ field: "product_name", label: "Product" }, { field: "product_code", label: "Code" }, { field: "nutrient", label: "Nutrient" },
       { field: "item_group", label: "Item group" }],
+  },
+  fertigation: {
+    doctype: "Fertigation Programme", title: "Fertigation", byFarm: false, create: "New programme",
+    description: "What a fertigated crop is fed and watered, week by week or stage by stage: EC, pH, irrigation, base feeding, foliar and drench. One per section, or per variety and farm where they are fed differently; the protocol shows the one that applies.",
+    columns: [{ field: "title", label: "Programme" }, { field: "section", label: "Section" }, { field: "variety", label: "Variety" },
+      { field: "farm", label: "Farm" }, { field: "is_active", label: "Active", kind: "check" }],
   },
 };

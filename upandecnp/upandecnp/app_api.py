@@ -128,6 +128,7 @@ LISTS = {
 	"Nutrition Calendar": (["name", "farm", "season", "modified"], ["name", "season"], "farm", "modified desc"),
 	"Nutrition Profile": (["name", "crop_name", "section", "field_crop", "item"], ["name", "crop_name", "section"], None, "crop_name asc"),
 	"Leaf Analysis Norm": (["name", "crop", "nutrient", "low", "high", "midpoint", "unit"], ["crop", "nutrient"], None, "crop asc, nutrient asc"),
+	"Fertigation Programme": (["name", "title", "section", "variety", "farm", "is_active", "modified"], ["title", "section", "variety"], "farm", "section asc, variety asc"),
 	"Fertilizer Product": (["name", "product_name", "product_code", "nutrient", "item_group", "disabled"], ["name", "product_name", "product_code"], None, "product_name asc"),
 }
 

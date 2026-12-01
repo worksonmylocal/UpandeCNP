@@ -19,10 +19,13 @@ required_apps = ["upande_production"]
 production_record_doctypes = [
     "Fertilizer Programme", "Block Fertilizer Plan", "Fertilizer Application", "Fertilizer Store Request",
     "Correction Request", "Fertilizer Budget", "Leaf Analysis", "Leaf Analysis Norm", "Nutrition Calendar",
-    "Nutrition Profile", "Fertilizer Product", "Crop Nutrition Planning Settings",
+    "Nutrition Profile", "Fertilizer Product", "Crop Nutrition Planning Settings", "Fertigation Programme",
 ]
 
 _NAV = dict(group="Crop Nutrition", section_flag="uses_crop_nutrition")
+# The protocol's feeding is ours: production shows it on the protocol, read-only, through this hook.
+production_protocol_feeding = "upandecnp.upandecnp.fertigation.protocol_feeding"
+
 production_nav = [
     dict(_NAV, label="Overview", icon="chart", url="/nutrition_app#/overview", doctype="Fertilizer Programme"),
     dict(_NAV, label="Programmes", icon="sprout", url="/nutrition_app#/programmes", doctype="Fertilizer Programme"),
@@ -31,6 +34,7 @@ production_nav = [
     dict(_NAV, label="Leaf analysis", icon="leaf", url="/nutrition_app#/leaf", doctype="Leaf Analysis"),
     dict(_NAV, label="Nutrition profiles", icon="flask", url="/nutrition_app#/profiles", doctype="Nutrition Profile"),
     dict(_NAV, label="Nutrition calendar", icon="calendar", url="/nutrition_app#/calendars", doctype="Nutrition Calendar"),
+    dict(_NAV, label="Fertigation", icon="droplets", url="/nutrition_app#/fertigation", doctype="Fertigation Programme"),
     dict(_NAV, label="Nutrition settings", icon="settings", url="/nutrition_app#/settings", doctype="Crop Nutrition Planning Settings"),
 ]
 

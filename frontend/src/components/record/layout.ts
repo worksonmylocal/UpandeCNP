@@ -6,7 +6,7 @@ import type { Doc, FieldMeta } from "@/lib/record-api";
 export const MODAL_DOCTYPES: ReadonlySet<string> = new Set([
   "Fertilizer Programme", "Block Fertilizer Plan", "Fertilizer Application", "Fertilizer Store Request",
   "Correction Request", "Fertilizer Budget", "Leaf Analysis", "Leaf Analysis Norm", "Nutrition Calendar",
-  "Nutrition Profile", "Fertilizer Product", "Stock Entry",
+  "Nutrition Profile", "Fertilizer Product", "Fertigation Programme", "Stock Entry",
 ]);
 
 export const BREAKS = ["Section Break", "Column Break", "Tab Break"];

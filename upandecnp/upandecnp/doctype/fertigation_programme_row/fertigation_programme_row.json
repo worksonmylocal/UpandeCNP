@@ -1,0 +1,125 @@
+{
+ "actions": [],
+ "creation": "2026-12-01 18:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "istable": 1,
+ "module": "UpandeCNP",
+ "name": "Fertigation Programme Row",
+ "owner": "Administrator",
+ "modified": "2026-12-01 18:00:00.000000",
+ "modified_by": "Administrator",
+ "permissions": [],
+ "links": [],
+ "sort_field": "creation",
+ "sort_order": "ASC",
+ "states": [],
+ "fields": [
+  {
+   "in_list_view": 1,
+   "fieldname": "cycle",
+   "fieldtype": "Select",
+   "label": "Cycle",
+   "options": "First cycle\nLater cycles",
+   "default": "First cycle",
+   "columns": 1,
+   "description": "First cycle = weeks from planting. Later cycles = weeks from each cutback."
+  },
+  {
+   "in_list_view": 1,
+   "fieldname": "week_from",
+   "fieldtype": "Int",
+   "label": "Week from",
+   "columns": 1
+  },
+  {
+   "fieldname": "week_to",
+   "fieldtype": "Int",
+   "label": "Week to",
+   "description": "Blank = this week only."
+  },
+  {
+   "fieldname": "stage",
+   "fieldtype": "Data",
+   "label": "Stage",
+   "description": "The crop stage, where the programme is given by stage (e.g. Establishment, Vegetative)."
+  },
+  {
+   "in_list_view": 1,
+   "fieldname": "ec",
+   "fieldtype": "Float",
+   "label": "EC",
+   "precision": "2",
+   "columns": 1
+  },
+  {
+   "in_list_view": 1,
+   "fieldname": "ph",
+   "fieldtype": "Float",
+   "label": "pH",
+   "precision": "2",
+   "columns": 1
+  },
+  {
+   "in_list_view": 1,
+   "fieldname": "irrigation_dry",
+   "fieldtype": "Float",
+   "label": "Irrigation (dry season)",
+   "columns": 1
+  },
+  {
+   "in_list_view": 1,
+   "fieldname": "irrigation_wet",
+   "fieldtype": "Float",
+   "label": "Irrigation (wet season)",
+   "columns": 1
+  },
+  {
+   "fieldname": "irrigation_unit",
+   "fieldtype": "Select",
+   "label": "Irrigation unit",
+   "options": "\nm3 per block\nm3 per ha\nm3 per bed\nm3 per 10 m3 tank\nLitres per m2"
+  },
+  {
+   "in_list_view": 1,
+   "fieldname": "base_feeding",
+   "fieldtype": "Small Text",
+   "label": "Base feeding / top dress",
+   "columns": 2
+  },
+  {
+   "fieldname": "foliar",
+   "fieldtype": "Small Text",
+   "label": "Foliar"
+  },
+  {
+   "fieldname": "drench_spray",
+   "fieldtype": "Small Text",
+   "label": "Drench / spray"
+  },
+  {
+   "in_list_view": 1,
+   "fieldname": "pre_harvest_interval_days",
+   "fieldtype": "Int",
+   "label": "Pre-harvest interval (days)",
+   "columns": 1,
+   "non_negative": 1
+  }
+ ],
+ "field_order": [
+  "cycle",
+  "week_from",
+  "week_to",
+  "stage",
+  "ec",
+  "ph",
+  "irrigation_dry",
+  "irrigation_wet",
+  "irrigation_unit",
+  "base_feeding",
+  "foliar",
+  "drench_spray",
+  "pre_harvest_interval_days"
+ ]
+}

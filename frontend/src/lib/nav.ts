@@ -1,5 +1,5 @@
 import {
-  BookOpenCheck, CalendarDays, ClipboardCheck, FlaskConical, LayoutDashboard, Leaf, LayoutGrid, Package, PencilLine,
+  BookOpenCheck, CalendarDays, Droplets, ClipboardCheck, FlaskConical, LayoutDashboard, Leaf, LayoutGrid, Package, PencilLine,
   Ruler, SlidersHorizontal, Sprout, UserRoundCheck, Wallet, Warehouse,
 } from "lucide-react";
 import type { View } from "@/lib/router";
@@ -29,6 +29,7 @@ export const LABELS: Record<View, string> = {
   calendars: "Nutrition Calendars",
   profiles: "Nutrition Profiles",
   norms: "Leaf Norms",
+  fertigation: "Fertigation",
   blocks: "Blocks",
   products: "Fertiliser Products",
   settings: "Settings",
@@ -37,14 +38,14 @@ export const LABELS: Record<View, string> = {
 const ICONS: Record<View, IconType> = {
   overview: LayoutDashboard, programmes: Sprout, plans: BookOpenCheck, budgets: Wallet, applications: ClipboardCheck,
   "store-requests": Warehouse, corrections: PencilLine, attendance: UserRoundCheck, leaf: Leaf, calendars: CalendarDays,
-  profiles: FlaskConical, norms: Ruler, blocks: LayoutGrid, products: Package, settings: SlidersHorizontal,
+  profiles: FlaskConical, norms: Ruler, fertigation: Droplets, blocks: LayoutGrid, products: Package, settings: SlidersHorizontal,
 };
 
 const GROUPS: { label: string; views: View[] }[] = [
   { label: "Overview", views: ["overview"] },
   { label: "Planning", views: ["programmes", "plans", "budgets"] },
   { label: "In the field", views: ["applications", "store-requests", "corrections", "attendance"] },
-  { label: "Agronomy", views: ["leaf", "calendars", "profiles", "norms"] },
+  { label: "Agronomy", views: ["leaf", "calendars", "profiles", "norms", "fertigation"] },
   { label: "From production", views: ["blocks"] },
   { label: "Setup", views: ["products", "settings"] },
 ];

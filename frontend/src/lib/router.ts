@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 export const VIEWS = [
   "overview", "programmes", "plans", "budgets", "applications", "store-requests", "corrections", "attendance",
-  "leaf", "calendars", "profiles", "norms", "blocks", "products", "settings",
+  "leaf", "calendars", "profiles", "norms", "fertigation", "blocks", "products", "settings",
 ] as const;
 export type View = (typeof VIEWS)[number];
 
