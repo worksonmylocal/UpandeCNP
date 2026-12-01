@@ -108,3 +108,62 @@ def save_settings(data):
 			for r in data["programme_approvers"] or [] if r.get("approver")])
 	doc.save()
 	return get_settings.__wrapped__()
+
+
+# -- lists: one page per record type, every record opening in the app's modal ------------------------------
+# doctype -> (fields listed, fields searched, farm field, order). frappe.get_list applies the same permission
+# rules as the desk (the farm-role scoping included), so a page shows exactly what the desk list would.
+LISTS = {
+	"Fertilizer Programme": (["name", "farm", "season", "scope_type", "programme_type", "crop", "docstatus", "modified"], ["name", "season"], "farm", "modified desc"),
+	"Block Fertilizer Plan": (["name", "block", "section", "season", "application_month", "fertilizer_product_name", "total_kg_required", "status", "progress", "fertilizer_programme"], ["name", "block", "fertilizer_product_name", "fertilizer_programme"], "farm", "modified desc"),
+	"Fertilizer Application": (["name", "application_date", "block", "fertilizer_product_name", "planned_quantity_kg", "actual_quantity_applied_kg", "variance_kg", "supervisor_name", "docstatus"], ["name", "block", "fertilizer_product_name", "supervisor_name"], "farm", "application_date desc"),
+	"Fertilizer Store Request": (["name", "request_date", "block", "fertilizer_product_name", "quantity_requested_kg", "status", "docstatus"], ["name", "block", "fertilizer_product_name"], "farm", "modified desc"),
+	"Correction Request": (["name", "requested_on", "request_type", "block", "fertilizer_product_name", "original_quantity", "corrected_quantity", "requester_name", "status"], ["name", "block", "requester_name"], "farm", "modified desc"),
+	"Fertilizer Budget": (["name", "season", "fertilizer_programme", "total_budget_ksh", "total_actual", "total_variance_ksh", "docstatus"], ["name", "season", "fertilizer_programme"], "farm", "modified desc"),
+	"Leaf Analysis": (["name", "block", "section", "season", "sampling_date", "laboratory", "docstatus"], ["name", "block", "season", "laboratory"], "farm", "sampling_date desc"),
+	"Nutrition Calendar": (["name", "farm", "season", "modified"], ["name", "season"], "farm", "modified desc"),
+	"Nutrition Profile": (["name", "crop_name", "section", "field_crop", "item"], ["name", "crop_name", "section"], None, "crop_name asc"),
+	"Leaf Analysis Norm": (["name", "crop", "nutrient", "low", "high", "midpoint", "unit"], ["crop", "nutrient"], None, "crop asc, nutrient asc"),
+	"Fertilizer Product": (["name", "product_name", "product_code", "nutrient", "item_group", "disabled"], ["name", "product_name", "product_code"], None, "product_name asc"),
+}
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def list_records(doctype, farm=None, search=None, start=0, limit=50):
+	"""Rows of one record type for its page: {rows, total, can_create}. Only the doctypes in LISTS."""
+	if doctype not in LISTS:
+		frappe.throw(_("{0} is not listed here.").format(doctype), frappe.PermissionError)
+	frappe.has_permission(doctype, "read", throw=True)
+	fields, searched, farm_field, order = LISTS[doctype]
+	meta = frappe.get_meta(doctype)
+	fields = [f for f in fields if f in ("name", "docstatus", "modified") or meta.has_field(f)]
+	filters = {farm_field: farm} if farm and farm_field and meta.has_field(farm_field) else {}
+	or_filters = {f: ("like", f"%{search}%") for f in searched if f == "name" or meta.has_field(f)} if search else None
+	rows = frappe.get_list(doctype, filters=filters, or_filters=or_filters, fields=fields, order_by=order,
+		start=cint(start), page_length=min(cint(limit) or 50, 500))
+	total = len(frappe.get_list(doctype, filters=filters, or_filters=or_filters, pluck="name", limit_page_length=0)) if search or filters else frappe.db.count(doctype)
+	return {"rows": rows, "total": total, "can_create": bool(frappe.has_permission(doctype, "create")),
+		"submittable": bool(meta.is_submittable)}
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def list_blocks(farm=None):
+	"""Production's blocks as crop nutrition sees them: area, trees, variety, planting year and last year's
+	yield, from Production Unit and its crop cycle (read-only here: blocks are kept in production)."""
+	frappe.has_permission("Production Unit", "read", throw=True)
+	return {"rows": production.blocks(farm=farm)}
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def list_attendance(farm=None, date=None):
+	"""The applicators' attendance marked from the field (production's Casual Labour Attendance)."""
+	frappe.has_permission("Casual Labour Attendance", "read", throw=True)
+	filters = {"date": date or frappe.utils.today()}
+	if farm:
+		filters["farm"] = farm
+	return {"rows": frappe.get_list("Casual Labour Attendance", filters=filters,
+		fields=["name", "employee", "employee_name", "date", "status", "farm", "note", "marked_by"], order_by="employee_name asc",
+		limit_page_length=500)}

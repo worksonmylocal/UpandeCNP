@@ -15,6 +15,13 @@ required_apps = ["upande_production"]
 # Crop Nutrition's entries in production's sidebar (read by upande_production.api.production.plugin_nav from
 # installed apps only). Shown on sections with "Uses crop nutrition" on, to users who can read the doctype.
 # Pages built in the app (/nutrition_app) open there; the rest open their desk pages until they are built.
+# CNP's records open in production's record modal (upande_production.api.record), which the app reuses.
+production_record_doctypes = [
+    "Fertilizer Programme", "Block Fertilizer Plan", "Fertilizer Application", "Fertilizer Store Request",
+    "Correction Request", "Fertilizer Budget", "Leaf Analysis", "Leaf Analysis Norm", "Nutrition Calendar",
+    "Nutrition Profile", "Fertilizer Product", "Crop Nutrition Planning Settings",
+]
+
 _NAV = dict(group="Crop Nutrition", section_flag="uses_crop_nutrition")
 production_nav = [
     dict(_NAV, label="Overview", icon="chart", url="/nutrition_app#/overview", doctype="Fertilizer Programme"),

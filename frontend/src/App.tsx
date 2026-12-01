@@ -9,6 +9,11 @@ import { READY } from "@/lib/nav";
 import { useRoute, type View } from "@/lib/router";
 import { Overview } from "@/pages/Overview";
 import { Settings } from "@/pages/Settings";
+import { RecordsPage } from "@/pages/RecordsPage";
+import { Blocks } from "@/pages/Blocks";
+import { Attendance } from "@/pages/Attendance";
+import { RecordHost } from "@/components/record/RecordHost";
+import { RECORD_PAGES } from "@/lib/pages";
 
 type State = { status: "loading" } | { status: "error"; error: string } | { status: "ready"; boot: Boot };
 
@@ -36,16 +41,21 @@ export function App() {
       </div>
     );
   else if (view === "settings") main = <Settings />;
+  else if (view === "blocks") main = <Blocks farm={farm} productionUrl={state.boot.production_url} />;
+  else if (view === "attendance") main = <Attendance farm={farm} />;
+  else if (RECORD_PAGES[view]) main = <RecordsPage key={view} def={RECORD_PAGES[view]!} farm={farm} />;
   else main = <Overview boot={state.boot} farm={farm} onFarm={(f) => go("overview", f)} />;
 
   return (
     <TooltipProvider delayDuration={200}>
       <ToastProvider>
         <SidebarProvider>
-          <AppSidebar view={view} farm={farm} canManage={!!boot?.can_manage} productionUrl={boot?.production_url ?? "/production_app"}
+          <AppSidebar view={view} farm={farm} farms={boot?.farms ?? []} onFarm={(f) => go(view, f)} canManage={!!boot?.can_manage} productionUrl={boot?.production_url ?? "/production_app"}
             onNavigate={(v) => go(v)} />
           <SidebarInset className="min-w-0">{main}</SidebarInset>
         </SidebarProvider>
+        {/* Any record opens here (?open=<doctype>/<name>): the doctypes are the backend, the work is in the app. */}
+        <RecordHost />
       </ToastProvider>
     </TooltipProvider>
   );

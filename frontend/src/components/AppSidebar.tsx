@@ -28,6 +28,8 @@ import { CnpMark } from "@/components/CnpMark";
 export function AppSidebar({
   view,
   farm,
+  farms,
+  onFarm,
   canManage,
   productionUrl,
   onNavigate,
@@ -35,6 +37,9 @@ export function AppSidebar({
   view: View;
   /** The farm being looked at (null = every farm the user may see). */
   farm: string | null;
+  /** The farms the user may see; a picker shows when there is more than one. */
+  farms: string[];
+  onFarm: (farm: string | null) => void;
   canManage: boolean;
   /** Where "Back to Production" goes. */
   productionUrl: string;
@@ -112,6 +117,15 @@ export function AppSidebar({
             </span>
           </div>
         </div>
+        {farms.length > 1 && (
+          <div className="px-1 pt-2 group-data-[collapsible=icon]:hidden">
+            <select aria-label="Farm" value={farm ?? ""} onChange={(e) => onFarm(e.target.value || null)}
+              className="h-8 w-full rounded-[var(--sd-radius-md,8px)] border border-[var(--sd-line)] bg-transparent px-2 text-[12.5px]">
+              <option value="">All farms</option>
+              {farms.map((f) => <option key={f} value={f}>{f}</option>)}
+            </select>
+          </div>
+        )}
       </SidebarHeader>
       <SidebarSeparator />
       <SidebarContent

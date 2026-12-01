@@ -1,9 +1,12 @@
 /**
- * Hash routes, like production's: #/<view>?farm=<farm>. A hash router because Frappe serves the page.
+ * Hash routes, like production's: #/<view>?farm=<farm>[&open=<doctype>/<name>]. A hash router because Frappe serves the page.
  */
 import { useEffect, useState } from "react";
 
-export const VIEWS = ["overview", "programmes", "plans", "applications", "stock", "leaf", "corrections", "settings"] as const;
+export const VIEWS = [
+  "overview", "programmes", "plans", "budgets", "applications", "store-requests", "corrections", "attendance",
+  "leaf", "calendars", "profiles", "norms", "blocks", "products", "settings",
+] as const;
 export type View = (typeof VIEWS)[number];
 
 export interface Route {
@@ -27,7 +30,11 @@ export function useRoute(): [Route, (view: View, farm?: string | null) => void] 
   useEffect(() => {
     const on = () => setRoute(parseRoute(window.location.hash));
     window.addEventListener("hashchange", on);
-    return () => window.removeEventListener("hashchange", on);
+    window.addEventListener("popstate", on);
+    return () => {
+      window.removeEventListener("hashchange", on);
+      window.removeEventListener("popstate", on);
+    };
   }, []);
   const go = (view: View, farm?: string | null) => {
     window.location.hash = routeHash(view, farm === undefined ? route.farm : farm);

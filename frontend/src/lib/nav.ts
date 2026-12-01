@@ -1,4 +1,7 @@
-import { BookOpenCheck, ClipboardCheck, LayoutDashboard, Leaf, Package, PencilLine, SlidersHorizontal, Sprout } from "lucide-react";
+import {
+  BookOpenCheck, CalendarDays, ClipboardCheck, FlaskConical, LayoutDashboard, Leaf, LayoutGrid, Package, PencilLine,
+  Ruler, SlidersHorizontal, Sprout, UserRoundCheck, Wallet, Warehouse,
+} from "lucide-react";
 import type { View } from "@/lib/router";
 
 type IconType = React.ComponentType<{ className?: string }>;
@@ -17,34 +20,37 @@ export const LABELS: Record<View, string> = {
   overview: "Overview",
   programmes: "Programmes",
   plans: "Block Plans",
+  budgets: "Budgets",
   applications: "Applications",
-  stock: "Stock & Requests",
-  leaf: "Leaf Analysis",
+  "store-requests": "Store Requests",
   corrections: "Corrections",
+  attendance: "Attendance",
+  leaf: "Leaf Analysis",
+  calendars: "Nutrition Calendars",
+  profiles: "Nutrition Profiles",
+  norms: "Leaf Norms",
+  blocks: "Blocks",
+  products: "Fertiliser Products",
   settings: "Settings",
 };
 
 const ICONS: Record<View, IconType> = {
-  overview: LayoutDashboard,
-  programmes: Sprout,
-  plans: BookOpenCheck,
-  applications: ClipboardCheck,
-  stock: Package,
-  leaf: Leaf,
-  corrections: PencilLine,
-  settings: SlidersHorizontal,
+  overview: LayoutDashboard, programmes: Sprout, plans: BookOpenCheck, budgets: Wallet, applications: ClipboardCheck,
+  "store-requests": Warehouse, corrections: PencilLine, attendance: UserRoundCheck, leaf: Leaf, calendars: CalendarDays,
+  profiles: FlaskConical, norms: Ruler, blocks: LayoutGrid, products: Package, settings: SlidersHorizontal,
 };
 
 const GROUPS: { label: string; views: View[] }[] = [
   { label: "Overview", views: ["overview"] },
-  { label: "Planning", views: ["programmes", "plans"] },
-  { label: "In the field", views: ["applications", "stock", "corrections"] },
-  { label: "Agronomy", views: ["leaf"] },
-  { label: "Setup", views: ["settings"] },
+  { label: "Planning", views: ["programmes", "plans", "budgets"] },
+  { label: "In the field", views: ["applications", "store-requests", "corrections", "attendance"] },
+  { label: "Agronomy", views: ["leaf", "calendars", "profiles", "norms"] },
+  { label: "From production", views: ["blocks"] },
+  { label: "Setup", views: ["products", "settings"] },
 ];
 
-/** The pages built so far; the sidebar lists only these (no empty screens). */
-export const READY: View[] = ["overview", "settings"];
+/** The pages built; the sidebar lists only these (no empty screens). */
+export const READY: View[] = GROUPS.flatMap((g) => g.views);
 
 /** Settings only for those who may change them (hidden, not greyed). */
 export function navGroups(canManage: boolean): NavGroup[] {
@@ -53,4 +59,3 @@ export function navGroups(canManage: boolean): NavGroup[] {
     items: g.views.filter((v) => READY.includes(v) && (v !== "settings" || canManage)).map((v) => ({ view: v, label: LABELS[v], icon: ICONS[v] })),
   })).filter((g) => g.items.length > 0);
 }
-

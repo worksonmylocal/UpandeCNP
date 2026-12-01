@@ -60,3 +60,40 @@ export interface Settings {
 }
 export const getSettings = () => rpc<Settings>("get_settings");
 export const saveSettings = (data: Partial<Settings>) => rpc<Settings>("save_settings", { data });
+
+export type Row = Record<string, string | number | null>;
+export interface ListResult {
+  rows: Row[];
+  total: number;
+  can_create: boolean;
+  submittable: boolean;
+}
+export const listRecords = (doctype: string, farm?: string | null, search?: string, start = 0, limit = 50) =>
+  rpc<ListResult>("list_records", { doctype, farm, search: search || null, start, limit });
+
+export interface BlockRow {
+  name: string;
+  block_name: string;
+  section: string | null;
+  farm: string | null;
+  production_section: string | null;
+  crop: string | null;
+  area_ha: number;
+  tree_count: number;
+  planting_year: number | null;
+  variety: string | null;
+  previous_year_yield_kg_ha: number;
+}
+export const listBlocks = (farm?: string | null) => rpc<{ rows: BlockRow[] }>("list_blocks", { farm });
+
+export interface AttendanceRow {
+  name: string;
+  employee: string;
+  employee_name: string | null;
+  date: string;
+  status: string;
+  farm: string | null;
+  note: string | null;
+  marked_by: string | null;
+}
+export const listAttendance = (farm?: string | null, date?: string) => rpc<{ rows: AttendanceRow[] }>("list_attendance", { farm, date });
