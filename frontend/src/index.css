@@ -429,3 +429,17 @@ html { font-size: 85%; }
 .scp-map-credit:hover span, .scp-map-credit.open span { display: inline; }
 .scp-map-credit a { color: inherit; text-decoration: underline; }
 
+
+/* The Overview's field figure (components/FieldFigure.tsx): one entrance.
+   The beds rise back to front, then the pointers draw and their labels
+   appear. Transform/opacity and stroke only; nothing moves after it. */
+@keyframes cnp-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes cnp-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes cnp-fade { from { opacity: 0; } to { opacity: 1; } }
+.cnp-rise { animation: cnp-rise 420ms cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+.cnp-draw { stroke-dasharray: 1; animation: cnp-draw 420ms ease-out both; }
+.cnp-fade { animation: cnp-fade 320ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .cnp-rise, .cnp-draw, .cnp-fade { animation: none; }
+  .cnp-draw { stroke-dasharray: none; }
+}

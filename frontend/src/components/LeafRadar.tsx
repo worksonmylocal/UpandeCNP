@@ -20,8 +20,8 @@ import { RECORD_CHANGED, openRecord } from "@/lib/open-record";
  * The real figures are in the tooltip and in the table under the chart.
  */
 
-const INNER = 50; // where the low end of the range sits
-const OUTER = 100; // where the high end sits
+export const INNER = 50; // where the low end of the range sits
+export const OUTER = 100; // where the high end sits
 const CAP = 150; // a reading far past the range stops at the rim
 
 export function score(r: LeafReading): number | null {
@@ -32,19 +32,52 @@ export function score(r: LeafReading): number | null {
   return Math.min(CAP, OUTER + ((OUTER - INNER) * (value - high)) / (high - low));
 }
 
-function readStatus(r: LeafReading): "Deficient" | "Adequate" | "Excess" | null {
+export function readStatus(r: LeafReading): "Deficient" | "Adequate" | "Excess" | null {
   if (r.status === "Deficient" || r.status === "Adequate" || r.status === "Excess") return r.status;
   if (r.low == null || r.high == null) return null;
   return r.value < r.low ? "Deficient" : r.value > r.high ? "Excess" : "Adequate";
 }
 
 const STATUS_TONE = { Deficient: TONE.bad, Adequate: TONE.ok, Excess: TONE.warn } as const;
-const STATUS_DOT = { Deficient: "var(--sd-data-red)", Adequate: "var(--sd-ink)", Excess: "var(--sd-sev-high)" } as const;
-const BAND = "var(--sd-sev-moderate)";
+export const STATUS_DOT = { Deficient: "var(--sd-data-red)", Adequate: "var(--sd-ink)", Excess: "var(--sd-sev-high)" } as const;
+export const BAND = "var(--sd-sev-moderate)";
 const fig = (n: number | null | undefined) => (n == null ? "—" : Number(n).toLocaleString(undefined, { maximumFractionDigits: 3 }));
 const day = (d: string | null) => (d ? new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—");
 
-interface Point { nutrient: string; score: number; low: number; high: number; r: LeafReading; status: ReturnType<typeof readStatus> }
+export interface Point { nutrient: string; score: number; low: number; high: number; r: LeafReading; status: ReturnType<typeof readStatus> }
+
+/**
+ * The spider chart itself: the normal band (inner ring to outer ring on every spoke) and one line of
+ * readings, each point coloured by its status. Used by the Leaf Analysis page for one block and by the
+ * Overview's leaf health card for the farm's average.
+ */
+export function NormsRadar({ points, name, height, label, tip, compact }: {
+  points: Point[]; name: string; height: number; label: string; tip: (p: Point) => React.ReactNode; compact?: boolean;
+}) {
+  return (
+    <div className="mx-auto w-full max-w-[460px]" style={{ height }} role="img" aria-label={label}>
+      <ResponsiveContainer width="100%" height="100%">
+        <RadarChart data={points} outerRadius={compact ? "74%" : "72%"} margin={compact ? { top: 4, right: 8, bottom: 4, left: 8 } : { top: 8, right: 16, bottom: 8, left: 16 }}>
+          <PolarGrid stroke="var(--sd-line)" />
+          <PolarRadiusAxis domain={[0, CAP]} tick={false} axisLine={false} />
+          <PolarAngleAxis dataKey="nutrient" tick={{ fontSize: compact ? 11 : 12, fill: "var(--sd-muted)", fontWeight: 500 }} />
+          <Radar name="Normal range" dataKey="high" stroke={BAND} strokeDasharray="3 3" strokeWidth={1} fill={BAND} fillOpacity={0.16} isAnimationActive={false} />
+          <Radar name="Below range" dataKey="low" stroke={BAND} strokeDasharray="3 3" strokeWidth={1} fill="var(--sd-card)" fillOpacity={1} isAnimationActive={false} />
+          <Radar name={name} dataKey="score" stroke="var(--sd-ink)" strokeWidth={2} fill="var(--sd-ink)" fillOpacity={0.05} isAnimationActive={false}
+            dot={(props: { cx: number; cy: number; index: number }) => {
+              const st = points[props.index]?.status;
+              return <circle key={props.index} cx={props.cx} cy={props.cy} r={compact ? 4 : 4.5} stroke="var(--sd-card)" strokeWidth={2} fill={st ? STATUS_DOT[st] : "var(--sd-ink)"} />;
+            }} />
+          <Tooltip
+            content={({ active, payload }) => {
+              const p = active ? (payload?.[0]?.payload as Point | undefined) : undefined;
+              return p ? <div className="rounded-lg bg-foreground px-3 py-2 text-[12px] text-background shadow-[var(--sd-shadow-3)]">{tip(p)}</div> : null;
+            }} />
+        </RadarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
 
 export function LeafRadar({ farm, season }: { farm: string | null; season?: string | null }) {
   const [blocks, setBlocks] = useState<LeafBlock[] | null>(null);
@@ -113,35 +146,15 @@ export function LeafRadar({ farm, season }: { farm: string | null; season?: stri
                 {points.length < 3 ? (
                   <p className="py-8 text-[13px] text-[var(--sd-muted)]">Fewer than three readings have a normal range, too few to draw; they are in the table.</p>
                 ) : (
-                  <div className="mx-auto h-[340px] w-full max-w-[460px]" role="img"
-                    aria-label={`Leaf analysis of ${chosen.block_name} against the norms: ${points.map((p) => `${p.nutrient} ${p.status?.toLowerCase() ?? ""}`).join(", ")}`}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <RadarChart data={points} outerRadius="72%" margin={{ top: 8, right: 16, bottom: 8, left: 16 }}>
-                        <PolarGrid stroke="var(--sd-line)" />
-                        <PolarRadiusAxis domain={[0, CAP]} tick={false} axisLine={false} />
-                        <PolarAngleAxis dataKey="nutrient" tick={{ fontSize: 12, fill: "var(--sd-muted)", fontWeight: 500 }} />
-                        <Radar name="Normal range" dataKey="high" stroke={BAND} strokeDasharray="3 3" strokeWidth={1} fill={BAND} fillOpacity={0.16} isAnimationActive={false} />
-                        <Radar name="Below range" dataKey="low" stroke={BAND} strokeDasharray="3 3" strokeWidth={1} fill="var(--sd-card)" fillOpacity={1} isAnimationActive={false} />
-                        <Radar name={chosen.block_name} dataKey="score" stroke="var(--sd-ink)" strokeWidth={2} fill="var(--sd-ink)" fillOpacity={0.05} isAnimationActive={false}
-                          dot={(props: { cx: number; cy: number; index: number }) => {
-                            const st = points[props.index]?.status;
-                            return <circle key={props.index} cx={props.cx} cy={props.cy} r={4.5} stroke="var(--sd-card)" strokeWidth={2} fill={st ? STATUS_DOT[st] : "var(--sd-ink)"} />;
-                          }} />
-                        <Tooltip
-                          content={({ active, payload }) => {
-                            const p = active ? (payload?.[0]?.payload as Point | undefined) : undefined;
-                            if (!p) return null;
-                            return (
-                              <div className="rounded-lg bg-foreground px-3 py-2 text-[12px] text-background shadow-[var(--sd-shadow-3)]">
-                                <div className="font-semibold">{p.nutrient}: {fig(p.r.value)} {p.r.unit ?? ""}</div>
-                                <div>Normal {fig(p.r.low)} to {fig(p.r.high)} {p.r.unit ?? ""}</div>
-                                {p.status && <div>{p.status}</div>}
-                              </div>
-                            );
-                          }} />
-                      </RadarChart>
-                    </ResponsiveContainer>
-                  </div>
+                  <NormsRadar points={points} name={chosen.block_name} height={340}
+                    label={`Leaf analysis of ${chosen.block_name} against the norms: ${points.map((p) => `${p.nutrient} ${p.status?.toLowerCase() ?? ""}`).join(", ")}`}
+                    tip={(p) => (
+                      <>
+                        <div className="font-semibold">{p.nutrient}: {fig(p.r.value)} {p.r.unit ?? ""}</div>
+                        <div>Normal {fig(p.r.low)} to {fig(p.r.high)} {p.r.unit ?? ""}</div>
+                        {p.status && <div>{p.status}</div>}
+                      </>
+                    )} />
                 )}
                 <ul className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11.5px] text-[var(--sd-muted)]">
                   <li className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm border border-dashed" style={{ borderColor: BAND, background: `color-mix(in oklab, ${BAND} 16%, transparent)` }} />Normal range</li>

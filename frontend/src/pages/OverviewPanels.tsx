@@ -86,7 +86,7 @@ function MonthlyPlanApplied({ rows, cost }: { rows: Dashboard["plan_vs_applied"]
           </table>
         </div>
       ) : (
-        <div className="h-[240px] w-full" role="img"
+        <div className="h-[300px] w-full lg:h-[400px]" role="img"
           aria-label={`Kg planned and applied by month: ${rows.map((r) => `${r.month} ${num(r.applied)} of ${num(r.planned)}`).join(", ")}`}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={rows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="22%" barGap={2}>
@@ -124,6 +124,15 @@ const STATUS = [
   { key: "Behind Schedule", color: "var(--sd-data-red)" },
 ] as const;
 
+/** The season's kg planned and applied by month, as a panel: on the Overview it sits just under the field figure. */
+export function PlanAppliedPanel({ data, loading, className }: { data: Dashboard | null; loading: boolean; className?: string }) {
+  return (
+    <Panel title="Planned and applied by month" hint="Kg in the block plans of the season's approved programmes, and what the field applied against each month's plans, in season order." className={className}>
+      {data ? <MonthlyPlanApplied rows={data.plan_vs_applied ?? []} cost={data.monthly} /> : loading ? <RowsSkeleton rows={6} /> : <Empty>No figures for this season.</Empty>}
+    </Panel>
+  );
+}
+
 /** The dashboard below the headline figures: everything recorded and everything coming from production. */
 export function OverviewPanels({ data, loading }: { data: Dashboard | null; loading: boolean }) {
   if (!data) return loading ? <Card className="mt-4"><CardContent className="pt-4"><RowsSkeleton rows={6} /></CardContent></Card> : null;
@@ -131,11 +140,9 @@ export function OverviewPanels({ data, loading }: { data: Dashboard | null; load
   return (
     <div className="mt-4 grid gap-4 lg:grid-cols-2">
       {data.production && (
-        <Panel title="From production" hint="The blocks of the sections using crop nutrition, as production keeps them today." className="lg:col-span-2">
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
-            <Stat label="Blocks" value={num(data.production.blocks)} hint={`${num(data.production.in_cycle)} with a crop cycle running`} />
-            <Stat label="Area" value={`${ha(data.production.area_ha)} ha`} />
-            <Stat label="Plants" value={num(data.production.plants)} />
+        <Panel title="From production" hint="The crop cycles, labour and varieties of the blocks using crop nutrition, as production keeps them today." className="lg:col-span-2">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <Stat label="In a crop cycle" value={`${num(data.production.in_cycle)} blocks`} hint={`of ${num(data.production.blocks)}`} />
             <Stat label="Labour" value={`${num(data.production.labour_person_days)} days`} hint={`casual labour, last ${data.production.labour_days} days`} />
             <Stat label="Varieties" value={num(data.production.varieties.length)} hint={data.production.varieties.slice(0, 3).map((v) => `${v.variety} ${v.blocks}`).join(" · ")} />
           </div>
@@ -147,10 +154,6 @@ export function OverviewPanels({ data, loading }: { data: Dashboard | null; load
           )}
         </Panel>
       )}
-
-      <Panel title="Planned and applied by month" hint="Kg in the block plans of the season's approved programmes, and what the field applied against each month's plans, in season order." className="lg:col-span-2">
-        <MonthlyPlanApplied rows={data.plan_vs_applied ?? []} cost={data.monthly} />
-      </Panel>
 
       <Panel title="Progress by section" hint="Blocks done, under way, waiting, and behind their month.">
         {data.progress.length === 0 ? <Empty>No block plans in the field yet.</Empty> : (
@@ -191,12 +194,6 @@ export function OverviewPanels({ data, loading }: { data: Dashboard | null; load
               </tr>
             ))}</tbody>
           </table>
-        )}
-      </Panel>
-
-      <Panel title="Leaf deficiencies" hint="Blocks whose latest leaf analysis reads deficient, by nutrient.">
-        {data.leaf.length === 0 ? <Empty>No deficiencies in this season's leaf analyses.</Empty> : (
-          <BarList rows={data.leaf.map((r) => ({ label: r.nutrient, value: r.count }))} unit="blocks" color="var(--sd-data-amber)" />
         )}
       </Panel>
 
