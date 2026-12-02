@@ -167,6 +167,7 @@ export function tankArt(key: TankKey) {
     terminal: solid({ x: motor.x + 5.2, y: motor.y - 3.6, w: 5.4, d: 7.2, r: 0.8 }, LID_TOP + 6, 6.4, 3, 0.3),
     terminalScrews: [at([motor.x + 10.6, motor.y - 2, LID_TOP + 10.6]), at([motor.x + 10.6, motor.y + 2, LID_TOP + 10.6])],
     lamp: cyl(motor.x + 7.9, motor.y, 1.5, LID_TOP + 12.4, 1.6, 16),
+    lampAt: at([motor.x + 7.9, motor.y, LID_TOP + 14]),
     // outlet: nipple, ball valve with its lever, then the suction line to the injector
     nipple: rodY(outY - 1, outY + 4, cx, OUTLET_Z, 2),
     valve: solid({ x: cx - 3.6, y: outY + 4, w: 7.2, d: 6.4, r: 1.2 }, OUTLET_Z - 3.6, 7.2, 3, 0.4),
@@ -186,6 +187,23 @@ export const tubeColumn = (key: TankKey, level: number) => {
   const { tubeAt } = TANK_GEOM[key];
   return cyl(tubeAt.x, tubeAt.y, 0.85, LEVEL_MIN, Math.max(0.2, level - LEVEL_MIN), 16);
 };
+/** A point in the stock, from a dot's fixed scatter (0-1 each): across the seen half, out from the axis, up the stock. */
+export const inStock = (key: TankKey, level: number, s: readonly number[], drift = 0): Point3 => {
+  const { cx, cy } = TANKS[key];
+  const deg = FACING - 70 + 140 * s[0]! + drift;
+  const r = TANK_R * (0.3 + 0.62 * s[1]!);
+  const z = SLUDGE_TOP + 2 + Math.max(0, level - SLUDGE_TOP - 5) * s[2]!;
+  return onCyl(cx, cy, r, deg, z);
+};
+/** Where a product poured through the hatch falls: under the hatch, from the lid down to the stock. */
+export const hatchDrop = (key: TankKey, share: number, level: number, spread: number): Point3 => {
+  const { cx, cy } = TANKS[key];
+  return [cx - 13 + spread * 3, cy - 8 + spread * 1.5, TANK_TOP - 1 - (TANK_TOP - 1 - level) * share];
+};
+/** The settled solid on the tank floor, its height a share of the most it can reach. */
+export const sludgeAt = (key: TankKey, share: number) =>
+  frontPatch(TANKS[key].cx, TANKS[key].cy, TANK_R, TANK_Z + 0.4, TANK_Z + 0.6 + (SLUDGE_TOP + 3 - TANK_Z) * Math.min(1, Math.max(0.02, share)));
+
 /** The stirrer's index mark on the motor's fan cap, at angle `deg`. */
 export const stirMark = (key: TankKey, deg: number) => {
   const { motorAt } = TANK_GEOM[key];
@@ -251,7 +269,15 @@ const SENSOR: Plan = { x: 62, y: HY - 7, w: 26, d: 14, r: 1.6 };
 const SENSOR_Z = HZ - 7;
 const SENSOR_TOP = HZ + 13;
 const gaugeTicks = radialTicks(GAUGE.x, GAUGE.y, 5, 16, 4, HZ + 14.2, [0.9, 1.6], P, -135 * RAD, 270 * RAD);
-const needleDeg = -135 + 270 * 0.42;
+/** The gauge needle at a share of its scale (0.42 is the line's working pressure; a blocked filter pushes it up). */
+export const gaugeNeedle = (share: number) => {
+  const deg = -135 + 270 * Math.min(0.98, Math.max(0, share));
+  return onTop([[GAUGE.x, GAUGE.y], [GAUGE.x + 3.8 * Math.sin(deg * RAD), GAUGE.y - 3.8 * Math.cos(deg * RAD)]], HZ + 14.2, P);
+};
+export const FILTER = { x: -112, y: HY, r: 7, z0: HZ + 6, z1: HZ + 28 };
+/** Solids caught in the disc filter, seen through its bowl: the front of the bowl up to a share of its height. */
+export const filterClog = (share: number) =>
+  frontPatch(FILTER.x, FILTER.y, FILTER.r, FILTER.z0 + 0.6, FILTER.z0 + 0.6 + (FILTER.z1 - FILTER.z0 - 1.6) * Math.min(1, Math.max(0.02, share)));
 
 export const HEADER = {
   posts: SUPPORTS.map((x) => solid({ x: x - 3, y: HY - 3, w: 6, d: 6, r: 0.8 }, 0, HZ - HR - 1.6, 3, 0.3)),
@@ -291,7 +317,6 @@ export const HEADER = {
   gaugeBezel: onTop(circleRing(GAUGE.x, GAUGE.y, 5.5, 40), HZ + 14.2, P, true),
   gaugeMinor: gaugeTicks.minor,
   gaugeMajor: gaugeTicks.major,
-  gaugeNeedle: onTop([[GAUGE.x, GAUGE.y], [GAUGE.x + 3.8 * Math.sin(needleDeg * RAD), GAUGE.y - 3.8 * Math.cos(needleDeg * RAD)]], HZ + 14.2, P),
   gaugeHub: at([GAUGE.x, GAUGE.y, HZ + 14.2]),
   // EC / pH cell with its display and two probes
   sensor: solid(SENSOR, SENSOR_Z, SENSOR_TOP - SENSOR_Z, 4, 0.6),

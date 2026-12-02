@@ -113,6 +113,33 @@ class TestChemistry(FrappeTestCase):
 		self.assertFalse([h for t in r["tanks"] for h in t["rules"] if h["rule"].startswith(P)])
 		self.assertEqual(r["split"]["moves"], [])
 
+	def test_line_check_diluted_fine(self):
+		# 25 kg CN in A (152.4 mmol/L Ca), 10 kg SOP in B (57.4 mmol/L SO4), at 1:100: 1.52 x 0.57 = 0.87, under 50
+		r = chemistry.analyse_mix([_tank("A", [("CN", {"kg": 25})]), _tank("B", [("SOP", {"kg": 10})])], dilution=100)
+		hit = next(h for h in r["field"]["rules"] if h["rule"] == P + "Ca with SO4")
+		self.assertAlmostEqual(hit["mmol_a"], 25000 / 164.09 / 100, places=3)
+		self.assertAlmostEqual(hit["mmol_b"], 10000 / 174.26 / 100, places=3)
+		self.assertAlmostEqual(hit["ion_product"], hit["mmol_a"] * hit["mmol_b"], places=2)
+		self.assertEqual(hit["limit"], chemistry.LINE_LIMIT["Severe"])
+		self.assertFalse(hit["clashes"])
+
+	def test_line_check_still_clashes_concentrated(self):
+		# 400 kg CN and 150 kg SOP at 1:10: 243.8 x 86.1 mmol2/L2, far over the default 50
+		r = chemistry.analyse_mix([_tank("A", [("CN", {"kg": 400})]), _tank("B", [("SOP", {"kg": 150})])], dilution=10)
+		hit = next(h for h in r["field"]["rules"] if h["rule"] == P + "Ca with SO4")
+		self.assertTrue(hit["clashes"])
+		self.assertEqual(r["field"]["rules"][0]["rule"], P + "Ca with SO4")  # clashing first
+
+	def test_line_check_rule_limit_and_absent_ions(self):
+		frappe.db.set_value("Compound Compatibility Rule", P + "Ca with SO4", "ion_product_limit", 0.5)
+		r = chemistry.analyse_mix([_tank("A", [("CN", {"kg": 25})]), _tank("B", [("SOP", {"kg": 10})])], dilution=100)
+		hit = next(h for h in r["field"]["rules"] if h["rule"] == P + "Ca with SO4")
+		self.assertEqual(hit["limit"], 0.5)
+		self.assertTrue(hit["clashes"])
+		# only one side present in the line: not listed; one-ion rules never are
+		r = chemistry.analyse_mix([_tank("A", [("CN", {"kg": 25}), ("FE", {"kg": 1})])])
+		self.assertFalse([h for h in r["field"]["rules"] if h["rule"].startswith(P)])
+
 	def test_ph_rule(self):
 		mix = lambda ph: chemistry.analyse_mix([_tank("A", [("FE", {"kg": 1})], ph=ph)])["tanks"][0]["rules"]
 		rule = P + "Fe above 6.5"

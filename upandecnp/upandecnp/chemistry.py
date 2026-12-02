@@ -26,6 +26,11 @@ PUBCHEM = "https://pubchem.ncbi.nlm.nih.gov/rest/pug"
 TIMEOUT = 20
 SEVERITY_WEIGHT = {"Severe": 10, "Caution": 3, "Info": 0}
 ITEM_PREFIX = "item:"
+# Once both stocks are injected their ions meet diluted. A two-ion rule still clashes in the water line when the two
+# concentrations multiplied (mmol/L x mmol/L) exceed the rule's own "Clashes in the line above", or, when that is
+# empty, this default for its severity: about gypsum's solubility product (4.9e-5 mol2/L2, ~50 mmol2/L2) for a
+# severe rule, three times that for a caution. A rule of thumb, not an equilibrium: no activities, no speciation.
+LINE_LIMIT = {"Severe": 50.0, "Caution": 150.0}
 
 
 # -- PubChem -------------------------------------------------------------------------------------------
@@ -236,7 +241,8 @@ def product_ions(key, kg, volume_l, cache=None):
 
 def _rules():
 	return frappe.get_all(RULE, filters={"enabled": 1},
-		fields=["name", "ion_a", "ion_b", "effect", "severity", "advice", "product_formed", "ph_above", "ph_below"],
+		fields=["name", "ion_a", "ion_b", "effect", "severity", "advice", "product_formed", "ph_above", "ph_below",
+			"ion_product_limit"],
 		order_by="creation asc, name asc")
 
 
@@ -285,6 +291,35 @@ def tank_hits(by_product, ph, rules, symbols):
 		})
 	order = {"Severe": 0, "Caution": 1, "Info": 2}
 	hits.sort(key=lambda h: (h["conditional"], order.get(h["severity"], 3)))
+	return hits
+
+
+def line_limit(rule):
+	"""The ion product (mmol/L x mmol/L) above which a two-ion rule still clashes diluted in the line; None: never."""
+	return flt(rule.get("ion_product_limit")) or LINE_LIMIT.get(rule.severity)
+
+
+def line_hits(field, rules, symbols):
+	"""The two-ion rules whose ions both reach the water line after injection (`field` is {ion: mmol/L}), each with
+	the ion product there and whether it is over the rule's limit, worst first."""
+	hits = []
+	for rule in rules:
+		if not rule.ion_b or rule.ion_a not in field or rule.ion_b not in field:
+			continue
+		a, b = field[rule.ion_a], field[rule.ion_b]
+		limit = line_limit(rule)
+		product = a * b
+		hits.append({
+			"rule": rule.name, "ion_a": rule.ion_a, "ion_b": rule.ion_b,
+			"symbol_a": symbols.get(rule.ion_a, {}).get("symbol") or rule.ion_a,
+			"symbol_b": symbols.get(rule.ion_b, {}).get("symbol") or rule.ion_b,
+			"effect": rule.effect, "severity": rule.severity, "advice": rule.advice, "product_formed": rule.product_formed,
+			"conditional": bool(rule.ph_above or rule.ph_below), "ph_note": _ph_note(rule),
+			"mmol_a": round(a, 4), "mmol_b": round(b, 4), "ion_product": round(product, 4),
+			"limit": limit, "clashes": bool(limit) and product > limit,
+		})
+	order = {"Severe": 0, "Caution": 1, "Info": 2}
+	hits.sort(key=lambda h: (not h["clashes"], h["conditional"], order.get(h["severity"], 3), -h["ion_product"]))
 	return hits
 
 
@@ -359,7 +394,8 @@ def analyse_mix(tanks, dilution=100):
 
 	`tanks`: [{tank: "A"|"B", volume_l, ph?, lines: [{product, kg? , pct?}]}]. `pct` is % weight per volume of the
 	tank (kg = pct / 100 x litres). `product` is a Fertilizer Product, or "item:<Item code>" for an Item with its
-	own composition. `dilution`: each stock is injected at 1 part in `dilution`."""
+	own composition. `dilution`: each stock is injected at 1 part in `dilution`. `field.rules` are the two-ion rules
+	whose ions meet in the water line, with whether they still clash there diluted (see LINE_LIMIT)."""
 	frappe.has_permission("Fertilizer Product", "read", throw=True)
 	tanks = frappe.parse_json(tanks) if isinstance(tanks, str) else (tanks or [])
 	dilution = max(flt(dilution) or 100, 1)
@@ -413,7 +449,8 @@ def analyse_mix(tanks, dilution=100):
 	labels = {p["product"]: p["label"] for t in out_tanks for p in t["products"]}
 	return {
 		"tanks": out_tanks,
-		"field": {"dilution": dilution, "ions": field_ions, "ec_ms": ec_estimate(field_ions)},
+		"field": {"dilution": dilution, "ions": field_ions, "ec_ms": ec_estimate(field_ions),
+			"rules": line_hits(field, rules, symbols)},
 		"split": {
 			"A": [k for k, v in assign.items() if v == "A"], "B": [k for k, v in assign.items() if v == "B"],
 			"moves": [{"product": k, "label": labels.get(k, k), "from": where[k], "to": v} for k, v in assign.items() if v != where.get(k)],

@@ -14,8 +14,10 @@ import { ClashStage, compoundOnce } from "@/components/chem/ClashStage";
 import { RigFigure } from "@/components/chem/RigFigure";
 import {
   analyseMix, getCompound, listCompounds, lookupCompound, mixProducts,
-  type Compound, type CompoundRow, type MixProductRow, type MixResult, type RuleHit, type TankOut,
+  type Compound, type CompoundRow, type LineHit, type MixProductRow, type MixResult, type RuleHit, type TankOut,
 } from "@/lib/chem";
+import { buildTimeline } from "@/lib/mixsim";
+import { useMixClock } from "@/components/chem/useMixClock";
 import { isError } from "@/lib/frappe";
 import { atomCounts, ELEMENT_NAMES, isFlat, type DrawStyle } from "@/lib/mol";
 import { openRecord } from "@/lib/open-record";
@@ -362,10 +364,16 @@ function MixLab() {
     return () => window.clearTimeout(t);
   }, [lab]);
 
-  const hits = useMemo(() => (result?.tanks ?? []).flatMap((t) => t.rules.map((h) => ({ ...h, tank: t.tank }))), [result]);
+  const hits = useMemo(() => (result?.tanks ?? []).flatMap((t) => t.rules.map((h) => ({ ...h, tank: t.tank as Scope }))), [result]);
+  const lineHits = useMemo(() => (result?.field.rules ?? []).map((h) => ({ ...h, tank: "line" as Scope })), [result]);
   const real = hits.filter((h) => !h.conditional);
-  const shown: (RuleHit & { tank: string }) | undefined =
-    hits.find((h) => `${h.tank}:${h.rule}` === focus) ?? real.find((h) => h.severity === "Severe") ?? real[0];
+  // the 3D view follows the chosen warning; else the worst in a tank; else what meets in the line
+  const shown: Shown | undefined =
+    [...hits, ...lineHits].find((h) => `${h.tank}:${h.rule}` === focus) ?? real.find((h) => h.severity === "Severe") ?? real[0]
+    ?? lineHits.find((h) => h.clashes) ?? lineHits.find((h) => !h.conditional && h.severity !== "Info");
+  const productIons = useMemo(() => Object.fromEntries((products ?? []).map((p) => [p.key, p.ions])), [products]);
+  const tl = useMemo(() => buildTimeline(result, productIons), [result, productIons]);
+  const clock = useMixClock(tl);
 
   const setTank = (k: "A" | "B", patch: Partial<TankIn>) => setLab((l) => ({ ...l, [k]: { ...l[k], ...patch } }));
   const setLine = (k: "A" | "B", i: number, patch: Partial<Line>) =>
@@ -402,19 +410,20 @@ function MixLab() {
   const clashIons = (t?: TankOut) => new Set((t?.rules ?? []).filter((h) => !h.conditional && h.severity !== "Info").flatMap((h) => [h.ion_a, h.ion_b ?? ""]));
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      {error && <p className="text-[13px] text-[var(--sd-data-red)]">{error}</p>}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" variant="outline" onClick={example} disabled={!products}>Try a clash</Button>
-        <Button type="button" size="sm" variant="ghost" onClick={() => { setLab(EMPTY_LAB); setFocus(null); }}>Empty both tanks</Button>
-        <label className="ml-auto flex items-center gap-2 text-[12.5px] text-[var(--sd-text)]">
-          Injected at 1 :
-          <Input type="number" min={1} inputMode="numeric" value={lab.dilution} onChange={(e) => setLab((l) => ({ ...l, dilution: e.target.value }))}
-            className="h-8 w-20" aria-label="Dilution: one part stock in this many parts water" />
-        </label>
-      </div>
+    <div className="flex min-w-0 flex-col gap-5 lg:flex-row lg:items-start">
+      {/* the mixing controls */}
+      <div className="flex min-w-0 flex-col gap-4 lg:w-[min(440px,40%)] lg:shrink-0">
+        {error && <p className="text-[13px] text-[var(--sd-data-red)]">{error}</p>}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" size="sm" variant="outline" onClick={example} disabled={!products}>Try a clash</Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => { setLab(EMPTY_LAB); setFocus(null); }}>Empty both tanks</Button>
+          <label className="ml-auto flex items-center gap-2 text-[12.5px] text-[var(--sd-text)]">
+            Injected at 1 :
+            <Input type="number" min={1} inputMode="numeric" value={lab.dilution} onChange={(e) => setLab((l) => ({ ...l, dilution: e.target.value }))}
+              className="h-8 w-20" aria-label="Injection ratio: one part stock in this many parts water" />
+          </label>
+        </div>
 
-      <div className="grid min-w-0 gap-4 md:grid-cols-2">
         {(["A", "B"] as const).map((k) => {
           const t = tankOut(k);
           const bad = (t?.rules ?? []).some((h) => !h.conditional && h.severity === "Severe");
@@ -435,7 +444,7 @@ function MixLab() {
                 </div>
                 <ul className="flex flex-col gap-2" aria-label={`Products in tank ${k}`}>
                   {lab[k].lines.map((l, i) => (
-                    <li key={i} className="grid grid-cols-[minmax(0,1fr)_5.5rem_2rem] items-center gap-2">
+                    <li key={i} className="grid grid-cols-[minmax(0,1fr)_5rem_2rem] items-center gap-2">
                       <SearchPicker label={`Product ${i + 1} in tank ${k}`} value={l.product} onChange={(v) => setLine(k, i, { product: v })} options={options} placeholder="Choose a product" />
                       <Input type="number" min={0} step={0.5} value={l.kg} aria-label={`Kg of product ${i + 1} in tank ${k}`} onChange={(e) => setLine(k, i, { kg: e.target.value })} className="h-9" placeholder="kg" />
                       <button type="button" aria-label={`Remove product ${i + 1} from tank ${k}`} onClick={() => setTank(k, { lines: lab[k].lines.filter((_, j) => j !== i) })}
@@ -450,66 +459,71 @@ function MixLab() {
                 </Button>
                 {t && t.rules.length > 0 && (
                   <ul className="flex flex-col gap-1.5" aria-label={`Warnings for tank ${k}`}>
-                    {t.rules.map((h) => (
-                      <li key={h.rule}>
-                        <button type="button" onClick={() => setFocus(`${k}:${h.rule}`)} aria-pressed={shown?.rule === h.rule && shown.tank === k}
-                          className={cn("flex w-full items-start gap-2 rounded-[var(--sd-radius)] px-2.5 py-2 text-left text-[12.5px] hover:bg-[var(--sd-bg-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sd-accent)]",
-                            shown?.rule === h.rule && shown.tank === k && "bg-[var(--sd-bg-soft)]", h.conditional && "opacity-75")}>
-                          {h.severity === "Info" || h.conditional ? <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--sd-quiet)]" />
-                            : <AlertTriangle className={cn("mt-0.5 h-3.5 w-3.5 shrink-0", h.severity === "Severe" ? "text-[var(--sd-data-red)]" : "text-[var(--sd-sev-high)]")} />}
-                          <span className="min-w-0">
-                            <span className="font-medium text-[var(--sd-ink)]">{h.symbol_a}{h.symbol_b ? ` with ${h.symbol_b}` : ""}</span>{" "}
-                            <Chip className={SEV_TONE[h.severity]}>{h.conditional ? `${h.severity}, ${h.ph_note}` : h.severity}</Chip>
-                            <span className="block text-[var(--sd-muted)]">{h.effect}</span>
-                          </span>
-                        </button>
-                      </li>
-                    ))}
+                    {t.rules.map((h) => <WarningRow key={h.rule} h={h} scope={k} on={shown?.rule === h.rule && shown.tank === k} pick={setFocus} />)}
                   </ul>
                 )}
               </CardContent>
             </Card>
           );
         })}
-      </div>
 
-      {result && result.unmapped.length > 0 && (
-        <p className="text-[12.5px] text-[var(--sd-muted)]">
-          No composition yet for {result.unmapped.join(", ")}: give it its compounds on the product (Fertiliser Products) to count its ions.
-        </p>
-      )}
+        {result && result.unmapped.length > 0 && (
+          <p className="text-[12.5px] text-[var(--sd-muted)]">
+            No composition yet for {result.unmapped.join(", ")}: give it its compounds on the product (Fertiliser Products) to count its ions.
+          </p>
+        )}
 
-      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        <Card className="min-w-0">
-          <CardContent className="flex flex-col gap-3 pt-4">
-            <h2 className="text-[15px] font-semibold text-[var(--sd-ink)]">{shown ? `${shown.rule} in tank ${shown.tank}` : "Where ions clash"}</h2>
-            {shown ? (
-              <>
-                <ClashStage key={`${shown.tank}:${shown.rule}`} hit={shown} />
-                {shown.advice && <p className="text-[12.5px] text-[var(--sd-text)]"><span className="font-medium text-[var(--sd-ink)]">What to do: </span>{shown.advice}</p>}
-                <p className="text-[12px] text-[var(--sd-muted)]">
+        {result && result.split.moves.length > 0 && (
+          <div className="rounded-[var(--sd-radius-lg)] bg-[var(--sd-bg-soft)] p-3 shadow-[var(--sd-shadow-inset)]">
+            <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--sd-ink)]"><ArrowRightLeft className="h-3.5 w-3.5" /> A split with {result.split.clashes_after === 0 ? "no clashes" : `${result.split.clashes_after} clash${result.split.clashes_after === 1 ? "" : "es"}`}</p>
+            <ul className="mt-1 list-disc pl-5 text-[12.5px] text-[var(--sd-text)]">
+              {result.split.moves.map((m) => <li key={m.product}>Move {m.label} to tank {m.to}</li>)}
+            </ul>
+            <Button type="button" size="sm" className="mt-2" onClick={applySplit}>Move them</Button>
+          </div>
+        )}
+        {result && result.split.remaining.length > 0 && real.length > 0 && (
+          <p className="text-[12px] text-[var(--sd-muted)]">A split cannot fix: {result.split.remaining.join(", ")} (a pH condition, or a product that clashes with itself).</p>
+        )}
+
+        {shown && (
+          <Card className="min-w-0">
+            <CardContent className="flex flex-col gap-2 pt-4 text-[12.5px]">
+              <h2 className="text-[15px] font-semibold text-[var(--sd-ink)]">
+                {shown.rule} {shown.tank === "line" ? "in the line" : `in tank ${shown.tank}`}
+              </h2>
+              <p className="text-[var(--sd-text)]">{shown.effect}</p>
+              {"clashes" in shown && (
+                <p className="text-[var(--sd-text)]">
+                  In the line {shown.symbol_a} is at {shown.mmol_a.toFixed(2)} and {shown.symbol_b} at {shown.mmol_b.toFixed(2)} mmol/L:
+                  {" "}{shown.ion_product.toFixed(2)} mmol²/L² against a limit of {shown.limit ?? "none"}, so they {shown.clashes ? "still precipitate" : "stay dissolved"}.
+                </p>
+              )}
+              {shown.advice && <p className="text-[var(--sd-text)]"><span className="font-medium text-[var(--sd-ink)]">What to do: </span>{shown.advice}</p>}
+              {"products_a" in shown && (
+                <p className="text-[var(--sd-muted)]">
                   {shown.symbol_a} comes from {labelsOf(result, shown.products_a)}{shown.symbol_b ? `; ${shown.symbol_b} from ${labelsOf(result, shown.products_b)}` : ""}.
                 </p>
-              </>
-            ) : (
-              <p className="py-10 text-center text-[13px] text-[var(--sd-quiet)]">
-                {lab.A.lines.length + lab.B.lines.length ? "Nothing in these tanks clashes." : "Add products to a tank, or try a clash, to see how its ions meet."}
+              )}
+              <p className="text-[var(--sd-quiet)]">
+                {"clashes" in shown && !shown.clashes
+                  ? "The 3D view beside the rig follows the run: once injected, the two ions come near in the line and stay apart."
+                  : "The 3D view beside the rig follows the run: the ions meet and the solid forms when the timeline reaches this rule."}
               </p>
-            )}
-            {result && result.split.moves.length > 0 && (
-              <div className="rounded-[var(--sd-radius-lg)] bg-[var(--sd-bg-soft)] p-3 shadow-[var(--sd-shadow-inset)]">
-                <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--sd-ink)]"><ArrowRightLeft className="h-3.5 w-3.5" /> A split with {result.split.clashes_after === 0 ? "no clashes" : `${result.split.clashes_after} clash${result.split.clashes_after === 1 ? "" : "es"}`}</p>
-                <ul className="mt-1 list-disc pl-5 text-[12.5px] text-[var(--sd-text)]">
-                  {result.split.moves.map((m) => <li key={m.product}>Move {m.label} to tank {m.to}</li>)}
-                </ul>
-                <Button type="button" size="sm" className="mt-2" onClick={applySplit}>Move them</Button>
-              </div>
-            )}
-            {result && result.split.remaining.length > 0 && real.length > 0 && (
-              <p className="text-[12px] text-[var(--sd-muted)]">A split cannot fix: {result.split.remaining.join(", ")} (a pH condition, or a product that clashes with itself).</p>
-            )}
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        )}
+
+        {lineHits.length > 0 && (
+          <Card className="min-w-0">
+            <CardContent className="flex flex-col gap-2 pt-4">
+              <h2 className="text-[15px] font-semibold text-[var(--sd-ink)]">Where the stocks meet, diluted 1:{result?.field.dilution}</h2>
+              <ul className="flex flex-col gap-1.5" aria-label="Pairs that meet in the water line">
+                {lineHits.map((h) => <WarningRow key={h.rule} h={h} scope="line" on={shown?.rule === h.rule && shown.tank === "line"} pick={setFocus} />)}
+              </ul>
+            </CardContent>
+          </Card>
+        )}
 
         <Card className="min-w-0">
           <CardContent className="flex flex-col gap-3 pt-4">
@@ -532,8 +546,45 @@ function MixLab() {
         </Card>
       </div>
 
-      <RigFigure result={result} dilution={Number(lab.dilution) || 100} />
+      {/* the mixer: the rig running the mix, and the clash it shows in 3D, kept in view while the mix is edited */}
+      <div className="flex min-w-0 flex-1 flex-col gap-4 lg:sticky lg:top-3">
+        <RigFigure result={result} dilution={Number(lab.dilution) || 100} tl={tl} clock={clock}
+          aside={shown ? (
+            <section className="flex min-w-0 flex-col gap-1.5" aria-label="The clash in 3D">
+              <h2 className="text-[13px] font-semibold text-[var(--sd-ink)]">
+                {shown.rule} {shown.tank === "line" ? "in the line" : `in tank ${shown.tank}`}
+              </h2>
+              <ClashStage key={`${shown.tank}:${shown.rule}`} hit={shown} compact sync={{ tl, scope: shown.tank, subscribe: clock.subscribe }} />
+            </section>
+          ) : undefined} />
+      </div>
     </div>
+  );
+}
+
+type Scope = "A" | "B" | "line";
+type Shown = (RuleHit & { tank: Scope }) | (LineHit & { tank: Scope });
+
+/** One warning: the pair, its severity and effect; choosing it shows it in 3D. */
+function WarningRow({ h, scope, on, pick }: { h: RuleHit | LineHit; scope: Scope; on: boolean; pick: (key: string) => void }) {
+  const line = "clashes" in h;
+  const quiet = h.conditional || (line && !h.clashes);
+  return (
+    <li>
+      <button type="button" onClick={() => pick(`${scope}:${h.rule}`)} aria-pressed={on}
+        className={cn("flex w-full items-start gap-2 rounded-[var(--sd-radius)] px-2.5 py-2 text-left text-[12.5px] hover:bg-[var(--sd-bg-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sd-accent)]",
+          on && "bg-[var(--sd-bg-soft)]", h.conditional && "opacity-75")}>
+        {h.severity === "Info" || quiet ? <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--sd-quiet)]" />
+          : <AlertTriangle className={cn("mt-0.5 h-3.5 w-3.5 shrink-0", h.severity === "Severe" ? "text-[var(--sd-data-red)]" : "text-[var(--sd-sev-high)]")} />}
+        <span className="min-w-0">
+          <span className="font-medium text-[var(--sd-ink)]">{h.symbol_a}{h.symbol_b ? ` with ${h.symbol_b}` : ""}</span>{" "}
+          <Chip className={line && !h.clashes ? TONE.quiet : SEV_TONE[h.severity]}>
+            {line ? (h.clashes ? `${h.severity}, still clashes diluted` : "Fine diluted") : h.conditional ? `${h.severity}, ${h.ph_note}` : h.severity}
+          </Chip>
+          <span className="block text-[var(--sd-muted)]">{line && !h.clashes ? `${h.ion_product.toFixed(2)} mmol²/L², under the ${h.limit ?? "—"} limit` : h.effect}</span>
+        </span>
+      </button>
+    </li>
   );
 }
 

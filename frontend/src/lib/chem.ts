@@ -77,6 +77,27 @@ export interface RuleHit {
   products_a: string[];
   products_b: string[];
 }
+/** A two-ion rule whose ions both reach the water line once the stocks are injected, and whether it clashes there. */
+export interface LineHit {
+  rule: string;
+  ion_a: string;
+  ion_b: string;
+  symbol_a: string;
+  symbol_b: string;
+  effect: string;
+  severity: "Severe" | "Caution" | "Info";
+  advice: string | null;
+  product_formed: string | null;
+  conditional: boolean;
+  ph_note: string | null;
+  /** each ion in the line, mmol/L */
+  mmol_a: number;
+  mmol_b: number;
+  /** mmol_a x mmol_b, and the rule's limit for it (null: never clashes in the line) */
+  ion_product: number;
+  limit: number | null;
+  clashes: boolean;
+}
 export interface TankOut {
   tank: "A" | "B";
   volume_l: number;
@@ -91,7 +112,7 @@ export interface TankOut {
 export interface MixResult {
   tanks: TankOut[];
   /** what reaches the drippers when each stock tank is injected at 1:dilution */
-  field: { dilution: number; ions: IonOut[]; ec_ms: number };
+  field: { dilution: number; ions: IonOut[]; ec_ms: number; rules: LineHit[] };
   split: {
     A: string[];
     B: string[];

@@ -17,6 +17,7 @@
   "ph_above",
   "ph_below",
   "product_formed",
+  "ion_product_limit",
   "section_text",
   "effect",
   "advice"
@@ -91,6 +92,13 @@
    "options": "Chemical Compound"
   },
   {
+   "fieldname": "ion_product_limit",
+   "fieldtype": "Float",
+   "label": "Clashes in the line above (mmol/L × mmol/L)",
+   "description": "For a two-ion rule: once both stocks are injected, the two ions still clash in the water line when their concentrations multiplied (mmol/L × mmol/L) exceed this. Empty: 50 for a severe rule, 150 for a caution (about gypsum's solubility product); info rules never clash in the line.",
+   "non_negative": 1
+  },
+  {
    "fieldname": "section_text",
    "fieldtype": "Section Break"
   },
@@ -109,7 +117,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-02 09:00:00.000000",
+ "modified": "2026-12-02 10:25:14.314201",
  "modified_by": "Administrator",
  "module": "UpandeCNP",
  "name": "Compound Compatibility Rule",

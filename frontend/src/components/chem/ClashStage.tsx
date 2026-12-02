@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
-import { getCompound, type Compound, type RuleHit } from "@/lib/chem";
+import { getCompound, type Compound } from "@/lib/chem";
+import { clashClock, type Timeline } from "@/lib/mixsim";
 import { isError } from "@/lib/frappe";
 import {
   cssVar, hasWebGL, load3Dmol, placeModel, prefersReducedMotion, styleSpec, type GLModel, type GLViewer,
@@ -34,7 +35,24 @@ const grains = Array.from({ length: GRAINS }, (_, i) => {
  * they form settles out as grains. A rule about one ion alone (a chelate above a pH) shows that ion and what it
  * falls out as. Still under reduced motion (the meeting is drawn at its end), and paused when offscreen.
  */
-export function ClashStage({ hit }: { hit: RuleHit }) {
+/** What the stage needs of a rule (a tank's hit or the line's). */
+export interface StageHit {
+  rule: string;
+  ion_a: string;
+  ion_b: string | null;
+  symbol_a: string;
+  symbol_b: string | null;
+  product_formed: string | null;
+  effect: string;
+}
+/** Follow the mix simulation instead of looping: the ions approach, meet and settle as the rig's timeline reaches the rule. */
+export interface StageSync {
+  tl: Timeline;
+  scope: "A" | "B" | "line";
+  subscribe: (fn: (t: number) => void) => () => void;
+}
+
+export function ClashStage({ hit, sync, compact = false }: { hit: StageHit; sync?: StageSync; compact?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const viewer = useRef<GLViewer | null>(null);
   const [parts, setParts] = useState<{ a: Compound | null; b: Compound | null; formed: Compound | null } | null>(null);
@@ -58,6 +76,7 @@ export function ClashStage({ hit }: { hit: RuleHit }) {
     let gone = false;
     let raf = 0;
     let visible = true;
+    let unsub = () => {};
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; });
     io.observe(host.current);
     void load3Dmol().then((mol) => {
@@ -81,35 +100,52 @@ export function ClashStage({ hit }: { hit: RuleHit }) {
       const grainColor = cssVar("--sd-quiet", "#8a8780");
       const settles = !!hit.product_formed;
 
-      const draw = (t: number) => {
-        // t: seconds into the loop
-        const meet = pair ? ease(Math.min(t / APPROACH, 1)) : 0;
-        const gap = pair ? FAR + (NEAR - FAR) * meet : FAR * 0.8;
+      /** approach 0-1 (the ions drifting together), settle 0-1 (the solid falling out); `meets`: false for a pair that stays apart */
+      const drawAt = (approach: number, settle: number, meets = true) => {
+        const meet = pair ? ease(Math.min(Math.max(approach, 0), 1)) : 0;
+        const near = meets ? NEAR : NEAR * 1.9;
+        const gap = pair ? FAR + (near - FAR) * meet : FAR * 0.8;
         for (const { m, base, side } of models) {
           m.selectedAtoms({}).forEach((a, i) => { a.x = base[i].x + side * gap; a.y = base[i].y; a.z = base[i].z; });
           m.setStyle({}, styleSpec("stick", single(m)));
         }
         v.removeAllShapes();
-        if (settles) {
-          const s = Math.max(0, t - (pair ? APPROACH * 0.85 : 0.2));
+        if (settles && meets) {
+          const s = settle * SETTLE;
           for (const g of grains) {
             const k = Math.min(Math.max((s - g.delay) / (SETTLE - 0.9), 0), 1);
             if (k <= 0) continue;
             const fall = ease(k);
             v.addSphere({
-              center: { x: g.x * (pair ? 1 : 0.7), y: g.y0 - 0.5 - fall * 4.2, z: g.z },
+              center: { x: g.x * (pair ? 1 : 0.7), y: g.y0 - 0.3 - fall * (compact ? 2.3 : 4.2), z: g.z },
               radius: g.size * Math.min(1, k * 3), color: grainColor, opacity: 0.35 + 0.6 * Math.min(1, k * 2),
             } as never);
           }
         }
         v.render();
       };
+      // the free-running loop, in seconds
+      const draw = (t: number) => drawAt(pair ? t / APPROACH : 1, Math.max(0, t - (pair ? APPROACH * 0.85 : 0.2)) / SETTLE);
 
       v.resize();
       // frame the whole meeting (both ions far apart and the grains below), then hold the camera there
       draw(0);
       v.zoomTo();
-      v.zoom(pair ? 1.35 : 1.1);
+      v.zoom(compact ? (pair ? 1.05 : 0.95) : pair ? 1.35 : 1.1);
+      if (sync) {
+        let last = "";
+        unsub = sync.subscribe((t) => {
+          if (gone) return;
+          const c = clashClock(sync.tl, t, sync.scope, hit.rule);
+          const a = c ? c.approach : 1;
+          const st = c ? c.settle : 1;
+          const key = `${a.toFixed(3)}:${st.toFixed(3)}:${c?.meets}`;
+          if (key === last) return;
+          last = key;
+          drawAt(a, st, c ? c.meets : true);
+        });
+        return;
+      }
       if (!playing) {
         draw(LOOP - HOLD);
         return;
@@ -122,8 +158,8 @@ export function ClashStage({ hit }: { hit: RuleHit }) {
       };
       raf = requestAnimationFrame(tick);
     });
-    return () => { gone = true; cancelAnimationFrame(raf); io.disconnect(); };
-  }, [parts, playing, hit.product_formed]);
+    return () => { gone = true; cancelAnimationFrame(raf); io.disconnect(); unsub(); };
+  }, [parts, playing, compact, hit.product_formed, hit.rule, sync?.tl, sync?.scope, sync?.subscribe]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const el = host.current;
@@ -135,7 +171,7 @@ export function ClashStage({ hit }: { hit: RuleHit }) {
   const formed = parts?.formed;
   return (
     <figure className="flex min-w-0 flex-col gap-2" aria-label={`${hit.rule}: ${hit.effect}`}>
-      <div className="relative h-[240px] overflow-hidden rounded-[var(--sd-radius-lg)] bg-[var(--sd-card)] shadow-[var(--sd-shadow-inset)] sm:h-[280px]">
+      <div className={`relative ${compact ? "h-[210px]" : "h-[240px] sm:h-[280px]"} overflow-hidden rounded-[var(--sd-radius-lg)] bg-[var(--sd-card)] shadow-[var(--sd-shadow-inset)]`}>
         <div ref={host} role="img" aria-label={`${sa} and ${sb} in 3D${hit.product_formed ? `, forming ${hit.product_formed}` : ""}`} className="absolute inset-0 touch-none" />
         {failed && <p className="absolute inset-0 grid place-items-center p-6 text-center text-[13px] text-[var(--sd-muted)]">3D needs WebGL, which this browser has switched off.</p>}
         {!parts && <p className="absolute inset-0 grid place-items-center text-[12px] text-[var(--sd-quiet)]">Loading the structures…</p>}
@@ -144,12 +180,12 @@ export function ClashStage({ hit }: { hit: RuleHit }) {
           {sb}
           {!hit.ion_b && <span className="block text-[11px] font-normal tracking-normal text-[var(--sd-quiet)]">what it falls out as</span>}
         </span>
-        <button type="button" onClick={() => setPlaying((p) => !p)} aria-label={playing ? "Pause the animation" : "Play the animation"}
+        {!sync && <button type="button" onClick={() => setPlaying((p) => !p)} aria-label={playing ? "Pause the animation" : "Play the animation"}
           className="absolute bottom-2 left-2 grid h-8 w-8 place-items-center rounded-full bg-[var(--sd-bg-soft)] text-[var(--sd-text)] shadow-[var(--sd-shadow-inset)] hover:bg-[var(--sd-pistachio)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sd-accent)]">
           {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-        </button>
+        </button>}
       </div>
-      <figcaption className="text-[12.5px] leading-relaxed text-[var(--sd-text)]">
+      {!compact && <figcaption className="text-[12.5px] leading-relaxed text-[var(--sd-text)]">
         {hit.product_formed && (
           <span className="font-medium text-[var(--sd-ink)]">
             Forms {formed?.display_formula || formed?.formula || hit.product_formed}
@@ -157,7 +193,7 @@ export function ClashStage({ hit }: { hit: RuleHit }) {
           </span>
         )}
         {hit.effect}
-      </figcaption>
+      </figcaption>}
     </figure>
   );
 }
