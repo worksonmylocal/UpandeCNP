@@ -1,6 +1,6 @@
 import {
   BookOpenCheck, CalendarDays, Droplets, ClipboardCheck, FlaskConical, HardHat, LayoutDashboard, Leaf, LayoutGrid, Package, PencilLine,
-  Ruler, SlidersHorizontal, Sprout, UserRoundCheck, Wallet, Warehouse,
+  Ruler, Settings, Sprout, UserRoundCheck, Wallet, Warehouse,
 } from "lucide-react";
 import type { View } from "@/lib/router";
 
@@ -39,7 +39,7 @@ export const LABELS: Record<View, string> = {
 const ICONS: Record<View, IconType> = {
   overview: LayoutDashboard, programmes: Sprout, plans: BookOpenCheck, budgets: Wallet, applications: ClipboardCheck,
   "store-requests": Warehouse, corrections: PencilLine, attendance: UserRoundCheck, labour: HardHat, leaf: Leaf, calendars: CalendarDays,
-  profiles: FlaskConical, norms: Ruler, fertigation: Droplets, blocks: LayoutGrid, products: Package, settings: SlidersHorizontal,
+  profiles: FlaskConical, norms: Ruler, fertigation: Droplets, blocks: LayoutGrid, products: Package, settings: Settings,
 };
 
 const GROUPS: { label: string; views: View[] }[] = [

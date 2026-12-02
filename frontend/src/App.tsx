@@ -16,6 +16,7 @@ import { Labour } from "@/pages/Labour";
 import { Programmes } from "@/pages/Programmes";
 import { RecordHost } from "@/components/record/RecordHost";
 import { RECORD_PAGES } from "@/lib/pages";
+import { LeafRadar } from "@/components/LeafRadar";
 
 type State = { status: "loading" } | { status: "error"; error: string } | { status: "ready"; boot: Boot };
 
@@ -47,6 +48,7 @@ export function App() {
   else if (view === "attendance") main = <Attendance farm={farm} />;
   else if (view === "labour") main = <Labour boot={state.boot} farm={farm} onFarm={(f) => go("labour", f)} />;
   else if (view === "programmes") main = <Programmes boot={state.boot} farm={farm} p={route.p} go={(p) => go("programmes", undefined, p)} />;
+  else if (view === "leaf") main = <RecordsPage key={view} def={RECORD_PAGES.leaf!} farm={farm} intro={<LeafRadar farm={farm} />} />;
   else if (RECORD_PAGES[view]) main = <RecordsPage key={view} def={RECORD_PAGES[view]!} farm={farm} />;
   else main = <Overview boot={state.boot} farm={farm} onFarm={(f) => go("overview", f)} />;
 

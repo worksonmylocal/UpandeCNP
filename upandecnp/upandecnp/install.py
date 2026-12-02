@@ -7,7 +7,6 @@ def after_install():
     create_material_request_custom_field()
     create_correction_support()
     create_employee_custom_fields()
-    set_site_config()
     frappe.db.commit()
     print("UpandeCNP: post-install setup complete.")
 
@@ -146,12 +145,6 @@ def create_employee_custom_fields():
         }).insert(ignore_permissions=True)
         print("UpandeCNP: created Employee custom_assigned_block field")
 
-
-def set_site_config():
-    """Allow the field page and dashboard API calls (same-origin, login-protected)."""
-    from frappe.installer import update_site_config
-    update_site_config("ignore_csrf", 1)
-    print("UpandeCNP: set ignore_csrf")
 
 def ensure_section_flag():
     """The switch that puts Crop Nutrition in production's sidebar for a section: a Check on Production

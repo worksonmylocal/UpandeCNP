@@ -1,5 +1,6 @@
 import type * as React from "react";
 import { PageHeader } from "@/components/PageHeader";
+import { LeafSpray } from "@/components/LeafArt";
 import { ProgressBar } from "@/components/ProgressBar";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
@@ -136,8 +137,14 @@ export function PageSkeleton({
         </div>
 
         <div className="flex flex-col gap-3 rounded-[var(--sd-radius-lg)] bg-[var(--sd-card)] px-4 py-4 shadow-[var(--sd-shadow-1)]">
-          <Bar className="h-4 w-40" />
-          <Bar className="h-2.5 w-[min(30rem,70%)]" />
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex min-w-0 flex-1 flex-col gap-3">
+              <Bar className="h-4 w-40" />
+              <Bar className="h-2.5 w-[min(30rem,70%)]" />
+            </div>
+            {/* the app's leaf, growing in place while the page arrives */}
+            <LeafSpray size={64} className="opacity-70 motion-safe:animate-pulse" />
+          </div>
           <RowsSkeleton rows={4} />
         </div>
       </div>

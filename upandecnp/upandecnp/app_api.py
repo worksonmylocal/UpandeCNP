@@ -516,7 +516,87 @@ def get_dashboard(farm=None, season=None):
 		"leaf_recent": _safe(_leaf_recent, farm, season) or [],
 		"fertigation": _safe(_fertigation, farm) or [],
 		"production": _safe(_production_panel, farm),
+		"plan_vs_applied": _safe(_plan_vs_applied, farm, season) or [],
 	}
+
+
+MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+	"November", "December"]
+
+
+def _plan_vs_applied(farm, season):
+	"""Kg planned and kg applied per application month, in season order (from the season's start month in
+	Settings): the block plans of submitted programmes, and the submitted applications made against them."""
+	if not frappe.has_permission("Block Fertilizer Plan", "read"):
+		return []
+	f = {**_farm_filter(farm), "docstatus": 1}
+	if season:
+		f["season"] = season
+	plans = frappe.get_list("Block Fertilizer Plan", filters=f, fields=["name", "application_month", "total_kg_required"],
+		limit_page_length=0)
+	month_of = {p.name: p.application_month for p in plans}
+	planned = {m: 0.0 for m in MONTHS}
+	applied = {m: 0.0 for m in MONTHS}
+	for p in plans:
+		if p.application_month in planned:
+			planned[p.application_month] += flt(p.total_kg_required)
+	if plans and frappe.has_permission("Fertilizer Application", "read"):
+		for a in frappe.get_list("Fertilizer Application", filters={"docstatus": 1, "block_fertilizer_plan": ("in", list(month_of))},
+				fields=["block_fertilizer_plan", "actual_quantity_applied_kg"], limit_page_length=0):
+			m = month_of.get(a.block_fertilizer_plan)
+			if m in applied:
+				applied[m] += flt(a.actual_quantity_applied_kg)
+	start = frappe.db.get_single_value(SETTINGS, "season_start_month") or "January"
+	i = MONTHS.index(start) if start in MONTHS else 0
+	order = MONTHS[i:] + MONTHS[:i]
+	return [{"month": m[:3], "planned": round(planned[m]), "applied": round(applied[m])}
+		for m in order if planned[m] or applied[m]]
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def leaf_vs_norms(farm=None, season=None):
+	"""Each block's latest leaf analysis with its readings against the normal range: the range on the result
+	where the lab gave one, else the profile's Leaf Analysis Norm."""
+	if not frappe.has_permission("Leaf Analysis", "read"):
+		return {"blocks": []}
+	f = {**_farm_filter(farm), "docstatus": ("<", 2)}
+	if season:
+		f["season"] = season
+	heads = frappe.get_list("Leaf Analysis", filters=f, fields=["name", "block", "crop", "season", "sampling_date",
+		"laboratory", "docstatus"], order_by="sampling_date desc, modified desc", limit_page_length=0)
+	latest = {}
+	for h in heads:
+		if h.block and h.block not in latest:
+			latest[h.block] = h
+	rows = list(latest.values())
+	if not rows:
+		return {"blocks": []}
+	results = frappe.get_all("Leaf Analysis Nutrient Result", filters={"parenttype": "Leaf Analysis",
+		"parent": ("in", [r.name for r in rows])}, fields=["parent", "nutrient", "result_value", "unit",
+		"normal_range_low", "normal_range_high", "status", "idx"], order_by="idx asc")
+	norms = {}
+	for n in frappe.get_all("Leaf Analysis Norm", fields=["crop", "nutrient", "low", "high", "unit"]):
+		norms[(n.crop, n.nutrient)] = n
+	by_parent = {}
+	for r in results:
+		by_parent.setdefault(r.parent, []).append(r)
+	_block_context(rows)
+	out = []
+	for h in rows:
+		readings = []
+		for r in by_parent.get(h.name, []):
+			norm = norms.get((h.crop, r.nutrient)) or {}
+			low = flt(r.normal_range_low) or flt(norm.get("low"))
+			high = flt(r.normal_range_high) or flt(norm.get("high"))
+			readings.append({"nutrient": r.nutrient, "value": flt(r.result_value), "unit": r.unit or norm.get("unit"),
+				"low": low or None, "high": high or None, "status": r.status})
+		out.append({"name": h.name, "block": h.block, "block_name": h.get("ctx_block") or h.block, "season": h.season,
+			"sampling_date": str(h.sampling_date) if h.sampling_date else None, "laboratory": h.laboratory,
+			"submitted": h.docstatus == 1, "section": h.get("ctx_section"), "variety": h.get("ctx_variety"),
+			"readings": readings})
+	out.sort(key=lambda b: str(b["block_name"]))
+	return {"blocks": out}
 
 
 def _farm_filter(farm, field="farm"):

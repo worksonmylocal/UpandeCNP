@@ -4,12 +4,33 @@ import { RefreshButton } from "@/components/RefreshButton";
 import { RowsSkeleton } from "@/components/Loading";
 import { Card, CardContent } from "@/components/ui/card";
 import { isError, listBlocks, type BlockRow } from "@/lib/api";
+import { BlockFigure, type Callout } from "@/components/BlockFigure";
+import { LeafEmpty } from "@/components/LeafArt";
 
 const TH = "py-1.5 pr-3 font-medium";
 const THR = "py-1.5 pr-3 text-right font-medium";
 const TD = "py-2 pr-3";
 const TDR = "py-2 pr-3 text-right tabular-nums";
 const day = (d: string | null) => (d ? new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "2-digit" }) : "—");
+
+const n = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: 1 });
+
+/** The figure's pointers, summed over the blocks shown: production's area, trees and stage, then the season's feeding. */
+function totals(rows: BlockRow[]): Callout[] {
+  const area = rows.reduce((s, b) => s + (Number(b.area_ha) || 0), 0);
+  const trees = rows.reduce((s, b) => s + (Number(b.tree_count) || 0), 0);
+  const stages = new Map<string, number>();
+  for (const b of rows) if (b.current_stage) stages.set(b.current_stage, (stages.get(b.current_stage) ?? 0) + 1);
+  const top = [...stages.entries()].sort((a, b) => b[1] - a[1])[0];
+  const plans = rows.reduce((s, b) => s + (b.plans || 0), 0);
+  const applied = rows.reduce((s, b) => s + (b.plans_applied || 0), 0);
+  return [
+    { label: "Area", value: `${n(area)} ha` },
+    { label: "Trees", value: trees ? trees.toLocaleString() : "—" },
+    { label: "Stage, most blocks", value: top ? `${top[0]} (${top[1]})` : "No crop cycle" },
+    { label: "Feeding", value: plans ? `${applied} of ${plans} plans applied` : "No plans this season" },
+  ];
+}
 
 /** Production's blocks as crop nutrition reads them: the figures every programme is calculated from. */
 export function Blocks({ farm, productionUrl }: { farm: string | null; productionUrl: string }) {
@@ -31,10 +52,22 @@ export function Blocks({ farm, productionUrl }: { farm: string | null; productio
       description={<>The blocks of the sections using crop nutrition. Area and trees from each block, variety, stage and week from its crop cycle, last year's yield from its harvests, labour from its work records; then where each stands in this season's feeding. Blocks are kept in <a className="underline" href={productionUrl}>Production</a>.</>}
       actions={<RefreshButton onClick={load} loading={loading} label="blocks" />}>
       {error && <p className="mb-3 text-[13px] text-[var(--sd-data-red)]">{error}</p>}
+      {rows && rows.length > 0 && (
+        <Card>
+          <CardContent className="pt-4">
+            <BlockFigure title={`The ${rows.length} blocks${farm ? ` on ${farm}` : ""} at a glance`} callouts={totals(rows)} />
+            <p className="mt-2 text-center text-[11.5px] text-[var(--sd-quiet)]">
+              {rows.length} blocks{farm ? ` on ${farm}` : ""}: area, trees and stage from production, feeding from this season's plans.
+            </p>
+          </CardContent>
+        </Card>
+      )}
       <Card>
         <CardContent className="pt-4">
           {rows === null ? <RowsSkeleton rows={6} /> : rows.length === 0 ? (
-            <p className="py-6 text-center text-[13px] text-[var(--sd-muted)]">No blocks{farm ? ` on ${farm}` : ""}.</p>
+            <LeafEmpty title={`No blocks${farm ? ` on ${farm}` : ""}.`}>
+              Blocks come from production: a section switched on for crop nutrition brings its blocks here.
+            </LeafEmpty>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[64rem] text-[12.5px]">

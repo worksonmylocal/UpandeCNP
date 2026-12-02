@@ -1,5 +1,6 @@
 import * as React from "react";
 import { PageToolbar, type ToolbarFilter } from "@/components/PageToolbar";
+import { LeafSprig } from "@/components/LeafArt";
 
 /** The standard header metrics, measured from the Scouting Dashboard. */
 export const PAGE_HEADER_CLASS =
@@ -11,7 +12,7 @@ export const PAGE_TITLE_CLASS =
 
 /**
  * Shared page header, styled to the reference `.pagehead`: an uppercase
- * eyebrow with a leading rule over a large editorial title, sitting as plain
+ * eyebrow led by a leaf sprig (a stem in place of the old rule) over a large editorial title, sitting as plain
  * text on the same paper background as the content (no header bar, not
  * sticky). Optional ``children`` render as a right-aligned tools cluster on
  * the same baseline as the title.
@@ -40,7 +41,7 @@ export function PageHeader({
       <div className="min-w-0">
         {eyebrow ? (
           <div className={PAGE_EYEBROW_CLASS}>
-            <span className="h-px w-[18px] shrink-0 bg-[var(--sd-text)]" />
+            <LeafSprig />
             <span className="truncate">{eyebrow}</span>
           </div>
         ) : null}

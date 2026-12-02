@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Send } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { KpiCard, KpiGrid } from "@/components/KpiCard";
@@ -37,6 +38,46 @@ function stateTone(state: string | null): string {
   if (/(reject|cancel|delet)/.test(s)) return TONE.bad;
   if (/(approv|paid|complete|done|confirm)/.test(s)) return TONE.ok;
   return TONE.warn;
+}
+
+/** Man-days needed week by week (and, with Work Management, done): the weeks in a row show the load's shape the
+ *  table lists one figure at a time. Weeks only; a month's applications would dwarf a week's bar. */
+function WeeklyChart({ rows, wm }: { rows: (LabourFigures & { period: string })[]; wm: boolean }) {
+  const weeks = rows.filter((r) => /^\d{4}-W\d{2}$/.test(r.period)).sort((a, b) => a.period.localeCompare(b.period))
+    .map((r) => ({ ...r, label: `W${Number(r.period.slice(6))}`, needed: Math.round(r.man_days * 10) / 10, done: Math.round(r.actual_person_days * 10) / 10 }));
+  if (weeks.length < 2) return null;
+  return (
+    <div>
+      {wm && (
+        <ul className="mb-2 flex flex-wrap gap-3 text-[11.5px] text-[var(--sd-muted)]">
+          <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[var(--sd-series-5)]" />Needed</li>
+          <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[var(--sd-data-green)]" />Done</li>
+        </ul>
+      )}
+      <div className="h-[180px] w-full" role="img" aria-label={`Man-days needed by week: ${weeks.map((w) => `${periodLabel(w.period)} ${w.needed}`).join(", ")}`}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={weeks} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="22%" barGap={2}>
+            <CartesianGrid vertical={false} stroke="var(--sd-line)" />
+            <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--sd-quiet)" }} />
+            <YAxis width={36} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--sd-quiet)" }} />
+            <Tooltip cursor={{ fill: "var(--sd-bg-soft)" }}
+              content={({ active, payload }) => {
+                const p = active ? (payload?.[0]?.payload as (typeof weeks)[number] | undefined) : undefined;
+                return p ? (
+                  <div className="rounded-lg bg-foreground px-3 py-2 text-[12px] text-background shadow-[var(--sd-shadow-3)]">
+                    <div className="font-semibold">{periodLabel(p.period)}</div>
+                    <div>Needed {days(p.man_days)} man-days</div>
+                    {wm && <div>Done {days(p.actual_person_days)} person-days</div>}
+                  </div>
+                ) : null;
+              }} />
+            <Bar dataKey="needed" name="Needed" fill={wm ? "var(--sd-series-5)" : "var(--sd-data-green)"} radius={[4, 4, 0, 0]} maxBarSize={26} isAnimationActive={false} />
+            {wm && <Bar dataKey="done" name="Done" fill="var(--sd-data-green)" radius={[4, 4, 0, 0]} maxBarSize={26} isAnimationActive={false} />}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
 }
 
 /** The figures in a by-activity or by-week table: needed against what Work Management planned and recorded. */
@@ -164,7 +205,10 @@ export function Labour({ boot, farm, onFarm }: { boot: Boot; farm: string | null
           </Card>
           <Card>
             <CardHeader><CardTitle>By week</CardTitle><CardDescription>Fertigation by week; fertiliser applications by the month they fall in.</CardDescription></CardHeader>
-            <CardContent><FiguresTable label="Week / month" wm={wm} rows={data.by_period.map((r) => ({ ...r, key: periodLabel(r.period) }))} /></CardContent>
+            <CardContent className="grid gap-4">
+              <WeeklyChart rows={data.by_period} wm={wm} />
+              <FiguresTable label="Week / month" wm={wm} rows={data.by_period.map((r) => ({ ...r, key: periodLabel(r.period) }))} />
+            </CardContent>
           </Card>
         </div>
       )}

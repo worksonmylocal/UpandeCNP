@@ -262,9 +262,35 @@ export interface Dashboard {
   programmes: Record<string, number> | null;
   leaf_recent: { name: string; block: string | null; sampling_date: string | null; laboratory: string | null; ctx_variety: string | null; ctx_stage: string | null }[];
   fertigation: { name: string; title: string | null; section: string | null; variety: string | null; farm: string | null; ctx_blocks: number; ctx_area_ha: number }[];
+  /** Kg planned and applied per application month, in season order. */
+  plan_vs_applied: { month: string; planned: number; applied: number }[];
   production: { blocks: number; area_ha: number; plants: number; labour_person_days: number; labour_days: number; in_cycle: number; stages: { stage: string; blocks: number }[]; varieties: { variety: string; blocks: number }[] } | null;
 }
 export const getDashboard = (farm?: string | null, season?: string | null) => rpc<Dashboard>("get_dashboard", { farm, season });
+
+// -- leaf analysis against the norms ---------------------------------------------------------------------
+
+export interface LeafReading {
+  nutrient: string;
+  value: number;
+  unit: string | null;
+  low: number | null;
+  high: number | null;
+  status: string | null;
+}
+export interface LeafBlock {
+  name: string;
+  block: string;
+  block_name: string;
+  season: string | null;
+  sampling_date: string | null;
+  laboratory: string | null;
+  submitted: boolean;
+  section: string | null;
+  variety: string | null;
+  readings: LeafReading[];
+}
+export const leafVsNorms = (farm?: string | null, season?: string | null) => rpc<{ blocks: LeafBlock[] }>("leaf_vs_norms", { farm, season });
 
 // -- labour: what the plans need, and Work Management's plan and actuals for it -------------------------------
 

@@ -4,6 +4,7 @@ import { PageShell } from "@/components/PageShell";
 import { SearchInput } from "@/components/SearchInput";
 import { RefreshButton } from "@/components/RefreshButton";
 import { RowsSkeleton } from "@/components/Loading";
+import { LeafEmpty } from "@/components/LeafArt";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { isError, listRecords, type Row } from "@/lib/api";
@@ -34,7 +35,7 @@ const NUMERIC = ["kg", "money", "number", "pct", "ha"];
 const PROD = "bg-[var(--sd-bg-soft)]";
 
 /** One record type's page: search it, filter it by farm, open any row (or a new one) in the app's own modal. */
-export function RecordsPage({ def, farm }: { def: RecordsPageDef; farm: string | null }) {
+export function RecordsPage({ def, farm, intro }: { def: RecordsPageDef; farm: string | null; intro?: React.ReactNode }) {
   const [search, setSearch] = useState("");
   const [rows, setRows] = useState<Row[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -77,10 +78,15 @@ export function RecordsPage({ def, farm }: { def: RecordsPageDef; farm: string |
         </div>
       }>
       {error && <p className="mb-3 text-[13px] text-[var(--sd-data-red)]">{error}</p>}
+      {intro}
       <Card>
         <CardContent className="pt-4">
           {rows === null ? <RowsSkeleton rows={6} /> : rows.length === 0 ? (
-            <p className="py-6 text-center text-[13px] text-[var(--sd-muted)]">{search ? "Nothing matches this search." : `No ${def.title.toLowerCase()} yet.`}</p>
+            search ? <p className="py-6 text-center text-[13px] text-[var(--sd-muted)]">Nothing matches this search.</p> : (
+              <LeafEmpty title={`No ${def.title.toLowerCase()} yet.`}>
+                {def.create && canCreate ? `Start with ${def.create}.` : def.description}
+              </LeafEmpty>
+            )
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[40rem] text-[12.5px]">

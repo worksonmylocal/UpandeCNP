@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { RowsSkeleton } from "@/components/Loading";
@@ -51,6 +52,71 @@ function BarList({ rows, unit, color }: { rows: { label: string; value: number }
   );
 }
 
+const PLANNED = "var(--sd-series-5)";
+const APPLIED = "var(--sd-data-green)";
+
+/** Planned against applied, month by month: a table of the two hides where the season fell behind; side-by-side bars show it. */
+function MonthlyPlanApplied({ rows, cost }: { rows: Dashboard["plan_vs_applied"]; cost: Dashboard["monthly"] }) {
+  const [asTable, setAsTable] = useState(false);
+  if (rows.length === 0) return <Empty>No approved programme for this season yet.</Empty>;
+  const costOf = new Map(cost.map((c) => [c.month, c.cost]));
+  const pct = (r: { planned: number; applied: number }) => (r.planned ? Math.round((r.applied / r.planned) * 100) : null);
+  return (
+    <>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <ul className="flex flex-wrap gap-3 text-[11.5px] text-[var(--sd-muted)]">
+          <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: PLANNED }} />Planned</li>
+          <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: APPLIED }} />Applied</li>
+        </ul>
+        <button type="button" aria-pressed={asTable} onClick={() => setAsTable((t) => !t)}
+          className="text-[12px] font-medium text-[var(--sd-muted)] underline-offset-2 hover:text-[var(--sd-ink)] hover:underline">
+          {asTable ? "Show as chart" : "Show as table"}
+        </button>
+      </div>
+      {asTable ? (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[24rem] text-[12.5px]">
+            <thead><tr><th className={TH}>Month</th><th className={`${TH} text-right`}>Planned</th><th className={`${TH} text-right`}>Applied</th><th className={`${TH} text-right`}>Applied %</th></tr></thead>
+            <tbody>{rows.map((r) => (
+              <tr key={r.month} className="border-t border-[var(--sd-line)]">
+                <td className={`${TD} font-medium`}>{r.month}</td><td className={`${TD} text-right tabular-nums`}>{num(r.planned)} kg</td>
+                <td className={`${TD} text-right tabular-nums`}>{num(r.applied)} kg</td><td className={`${TD} text-right tabular-nums`}>{pct(r) ?? "—"}{pct(r) != null ? "%" : ""}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="h-[240px] w-full" role="img"
+          aria-label={`Kg planned and applied by month: ${rows.map((r) => `${r.month} ${num(r.applied)} of ${num(r.planned)}`).join(", ")}`}>
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={rows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="22%" barGap={2}>
+              <CartesianGrid vertical={false} stroke="var(--sd-line)" />
+              <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--sd-quiet)" }} interval={0} />
+              <YAxis width={44} tickFormatter={compact} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--sd-quiet)" }} />
+              <Tooltip cursor={{ fill: "var(--sd-bg-soft)" }}
+                content={({ active, payload }) => {
+                  const p = active ? (payload?.[0]?.payload as Dashboard["plan_vs_applied"][number] | undefined) : undefined;
+                  if (!p) return null;
+                  const c = costOf.get(p.month);
+                  return (
+                    <div className="rounded-lg bg-foreground px-3 py-2 text-[12px] text-background shadow-[var(--sd-shadow-3)]">
+                      <div className="font-semibold">{p.month}</div>
+                      <div>Planned {num(p.planned)} kg</div>
+                      <div>Applied {num(p.applied)} kg{pct(p) != null ? ` (${pct(p)}%)` : ""}</div>
+                      {c ? <div>Planned cost {num(c)}</div> : null}
+                    </div>
+                  );
+                }} />
+              <Bar dataKey="planned" name="Planned" fill={PLANNED} radius={[4, 4, 0, 0]} maxBarSize={26} isAnimationActive={false} />
+              <Bar dataKey="applied" name="Applied" fill={APPLIED} radius={[4, 4, 0, 0]} maxBarSize={26} isAnimationActive={false} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+    </>
+  );
+}
+
 const STATUS = [
   { key: "Completed", color: "var(--sd-data-green)" },
   { key: "In Progress", color: "var(--sd-data-cyan)" },
@@ -82,31 +148,8 @@ export function OverviewPanels({ data, loading }: { data: Dashboard | null; load
         </Panel>
       )}
 
-      <Panel title="Fertiliser by month" hint="Kg planned across the season's approved programmes." className="lg:col-span-2">
-        {data.monthly.length === 0 ? <Empty>No approved programme for this season yet.</Empty> : (
-          <div className="h-[220px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="30%">
-                <CartesianGrid vertical={false} stroke="var(--sd-line)" />
-                <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--sd-quiet)" }} />
-                <YAxis width={44} tickFormatter={compact} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--sd-quiet)" }} />
-                <Tooltip cursor={{ fill: "var(--sd-bg-soft)" }}
-                  content={({ active, payload }) => {
-                    const p = active ? (payload?.[0]?.payload as Dashboard["monthly"][number] | undefined) : undefined;
-                    if (!p) return null;
-                    return (
-                      <div className="rounded-lg bg-foreground px-3 py-2 text-[12px] text-background shadow-[var(--sd-shadow-3)]">
-                        <div className="font-semibold">{p.month}</div>
-                        <div>{num(p.qty)} kg</div>
-                        {p.cost > 0 && <div>Cost {num(p.cost)}</div>}
-                      </div>
-                    );
-                  }} />
-                <Bar dataKey="qty" name="Kg" fill="var(--sd-data-green)" radius={[4, 4, 0, 0]} maxBarSize={44} isAnimationActive={false} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        )}
+      <Panel title="Planned and applied by month" hint="Kg in the block plans of the season's approved programmes, and what the field applied against each month's plans, in season order." className="lg:col-span-2">
+        <MonthlyPlanApplied rows={data.plan_vs_applied ?? []} cost={data.monthly} />
       </Panel>
 
       <Panel title="Progress by section" hint="Blocks done, under way, waiting, and behind their month.">

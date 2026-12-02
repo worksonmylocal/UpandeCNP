@@ -6,6 +6,7 @@ import { RefreshButton } from "@/components/RefreshButton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDashboard, getLabour, getOverview, isError, type Boot, type Dashboard, type Labour, type Overview as Data, type PlanRow } from "@/lib/api";
 import { OverviewPanels } from "@/pages/OverviewPanels";
+import { LeafEmpty } from "@/components/LeafArt";
 import { LabourPanel } from "@/pages/Labour";
 
 const kg = (n: number) => `${Math.round(n || 0).toLocaleString()} kg`;
@@ -87,9 +88,9 @@ export function Overview({ boot, farm, onFarm }: { boot: Boot; farm: string | nu
     >
       {error && <p className="mb-3 text-[13px] text-[var(--sd-data-red)]">{error}</p>}
       {!loading && boot.farms.length === 0 && (
-        <p className="mb-3 text-[13px] text-[var(--sd-muted)]">
-          No farm plans crop nutrition yet. {boot.can_manage ? "Add one under Settings." : "Ask a farm manager to add one."}
-        </p>
+        <LeafEmpty title="No farm plans crop nutrition yet.">
+          {boot.can_manage ? "Add one under Settings." : "Ask a farm manager to add one."}
+        </LeafEmpty>
       )}
       <KpiGrid cols={4}>
         <KpiCard label="Applied" value={`${s?.pct_applied ?? 0}%`} hint={`${s?.applied ?? 0} of ${s?.total_plans ?? 0} block plans`} loading={loading} tone="good" />
