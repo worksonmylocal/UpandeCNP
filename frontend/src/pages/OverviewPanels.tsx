@@ -3,12 +3,26 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { RowsSkeleton } from "@/components/Loading";
 import { Chip, TONE } from "@/components/StatusKit";
 import type { Dashboard } from "@/lib/api";
+import { openRecord } from "@/lib/open-record";
 
 const TH = "py-1.5 pr-3 text-left text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--sd-quiet)]";
 const TD = "py-1.5 pr-3";
 const num = (n: number | null | undefined) => Math.round(Number(n) || 0).toLocaleString();
 const compact = (n: number) => (n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(Math.round(n)));
-const date = (d: string) => new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+const date = (d: string | null | undefined) => (d ? new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "—");
+const ROW = "cursor-pointer border-t border-[var(--sd-line)] hover:bg-[var(--sd-bg-soft)]";
+const ha = (n: number | null | undefined) => (Number(n) || 0).toLocaleString(undefined, { maximumFractionDigits: 1 });
+
+/** A figure in a strip of figures. */
+function Stat({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
+  return (
+    <div className="min-w-0">
+      <div className="text-[11px] uppercase tracking-[0.1em] text-[var(--sd-quiet)]">{label}</div>
+      <div className="text-[18px] font-semibold tabular-nums text-[var(--sd-ink)]">{value}</div>
+      {hint && <div className="truncate text-[11.5px] text-[var(--sd-muted)]">{hint}</div>}
+    </div>
+  );
+}
 
 function Panel({ title, hint, children, className }: { title: string; hint: string; children: React.ReactNode; className?: string }) {
   return (
@@ -50,6 +64,24 @@ export function OverviewPanels({ data, loading }: { data: Dashboard | null; load
   const att = data.attendance;
   return (
     <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      {data.production && (
+        <Panel title="From production" hint="The blocks of the sections using crop nutrition, as production keeps them today." className="lg:col-span-2">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
+            <Stat label="Blocks" value={num(data.production.blocks)} hint={`${num(data.production.in_cycle)} with a crop cycle running`} />
+            <Stat label="Area" value={`${ha(data.production.area_ha)} ha`} />
+            <Stat label="Plants" value={num(data.production.plants)} />
+            <Stat label="Labour" value={`${num(data.production.labour_person_days)} days`} hint={`casual labour, last ${data.production.labour_days} days`} />
+            <Stat label="Varieties" value={num(data.production.varieties.length)} hint={data.production.varieties.slice(0, 3).map((v) => `${v.variety} ${v.blocks}`).join(" · ")} />
+          </div>
+          {data.production.stages.length > 0 && (
+            <div className="mt-4">
+              <div className="mb-1.5 text-[11px] uppercase tracking-[0.1em] text-[var(--sd-quiet)]">Crop stage today</div>
+              <BarList rows={data.production.stages.map((r) => ({ label: r.stage, value: r.blocks }))} unit="blocks" color="var(--sd-data-cyan)" />
+            </div>
+          )}
+        </Panel>
+      )}
+
       <Panel title="Fertiliser by month" hint="Kg planned across the season's approved programmes." className="lg:col-span-2">
         {data.monthly.length === 0 ? <Empty>No approved programme for this season yet.</Empty> : (
           <div className="h-[220px] w-full">
@@ -105,8 +137,8 @@ export function OverviewPanels({ data, loading }: { data: Dashboard | null; load
         )}
       </Panel>
 
-      <Panel title="Fertiliser store" hint="Stock on hand of the products the calendars schedule.">
-        {data.stock.length === 0 ? <Empty>No calendar schedules a product yet.</Empty> : (
+      <Panel title="Fertiliser store" hint="Stock on hand of the products the programmes use.">
+        {data.stock.length === 0 ? <Empty>No approved programme uses a product yet.</Empty> : (
           <table className="w-full text-[12.5px]">
             <thead><tr><th className={TH}>Product</th><th className={`${TH} text-right`}>In store</th></tr></thead>
             <tbody>{data.stock.map((s) => (
@@ -149,6 +181,104 @@ export function OverviewPanels({ data, loading }: { data: Dashboard | null; load
                 <td className={TD}>{date(r.application_date)}</td><td className={`${TD} font-medium`}>{r.block}</td>
                 <td className={TD}>{r.fertilizer_product_name || r.fertilizer_product}{r.applied_in_full ? "" : " · part"}</td>
                 <td className={`${TD} text-right tabular-nums`}>{num(r.actual_quantity_applied_kg)} kg</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
+      </Panel>
+
+      <Panel title="Applied by week" hint="Kg recorded from the field, the last twelve weeks.">
+        {data.weekly.every((w) => !w.kg) ? <Empty>Nothing applied in the last twelve weeks.</Empty> : (
+          <div className="h-[180px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={data.weekly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="25%">
+                <CartesianGrid vertical={false} stroke="var(--sd-line)" />
+                <XAxis dataKey="week" tickFormatter={(w: string) => date(w)} tickLine={false} axisLine={false} tick={{ fontSize: 10.5, fill: "var(--sd-quiet)" }} />
+                <YAxis width={44} tickFormatter={compact} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--sd-quiet)" }} />
+                <Tooltip cursor={{ fill: "var(--sd-bg-soft)" }}
+                  content={({ active, payload }) => {
+                    const p = active ? (payload?.[0]?.payload as Dashboard["weekly"][number] | undefined) : undefined;
+                    return p ? <div className="rounded-lg bg-foreground px-3 py-2 text-[12px] text-background shadow-[var(--sd-shadow-3)]">Week of {date(p.week)}: {num(p.kg)} kg</div> : null;
+                  }} />
+                <Bar dataKey="kg" fill="var(--sd-data-green)" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </Panel>
+
+      <Panel title="Programmes" hint="This season's programmes by where they stand.">
+        {!data.programmes || Object.keys(data.programmes).length === 0 ? <Empty>No programme for this season yet.</Empty> : (
+          <BarList rows={Object.entries(data.programmes).map(([k, n]) => ({ label: k, value: n }))} unit="" color="var(--sd-data-green)" />
+        )}
+      </Panel>
+
+      <Panel title="Store requests" hint={data.store ? `Fertiliser asked of the store: ${data.store.waiting} waiting, ${data.store.issued} issued of ${data.store.total}.` : "Fertiliser asked of the store."}>
+        {!data.store || data.store.latest.length === 0 ? <Empty>No fertiliser asked of the store yet.</Empty> : (
+          <table className="w-full text-[12.5px]">
+            <thead><tr><th className={TH}>Date</th><th className={TH}>Block</th><th className={TH}>Product</th><th className={`${TH} text-right`}>Kg</th><th className={TH}>Status</th></tr></thead>
+            <tbody>{data.store.latest.map((r) => (
+              <tr key={r.name} className={ROW} onClick={() => window.open(`/app/material-request/${encodeURIComponent(r.name)}`, "_blank", "noopener")}>
+                <td className={TD}>{date(r.transaction_date)}</td><td className={`${TD} font-medium`}>{r.block ?? "—"}</td>
+                <td className={TD}>{r.fertilizer_product_name ?? "—"}</td><td className={`${TD} text-right tabular-nums`}>{num(r.qty)}</td>
+                <td className={TD}><Chip className={TONE.quiet}>{r.state ?? "—"}</Chip></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
+      </Panel>
+
+      <Panel title="Corrections waiting" hint={data.corrections && Object.keys(data.corrections.counts).length ? Object.entries(data.corrections.counts).map(([k, n]) => `${n} ${k.toLowerCase()}`).join(", ") : "Changes asked to a recorded application or store request."}>
+        {!data.corrections || data.corrections.pending.length === 0 ? <Empty>No correction waiting for a decision.</Empty> : (
+          <table className="w-full text-[12.5px]">
+            <thead><tr><th className={TH}>Asked</th><th className={TH}>Block</th><th className={TH}>Type</th><th className={`${TH} text-right`}>Was</th><th className={`${TH} text-right`}>Now</th></tr></thead>
+            <tbody>{data.corrections.pending.map((r) => (
+              <tr key={r.name} className={ROW} onClick={() => openRecord("Correction Request", r.name)}>
+                <td className={TD}>{date(r.requested_on)}</td><td className={`${TD} font-medium`}>{r.block ?? "—"}</td><td className={TD}>{r.request_type}</td>
+                <td className={`${TD} text-right tabular-nums`}>{num(r.original_quantity)}</td><td className={`${TD} text-right tabular-nums`}>{num(r.corrected_quantity)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
+      </Panel>
+
+      <Panel title="Budgets" hint="Each programme's fertiliser budget against what was spent.">
+        {data.budgets.length === 0 ? <Empty>No budget for this season yet.</Empty> : (
+          <table className="w-full text-[12.5px]">
+            <thead><tr><th className={TH}>Programme</th><th className={`${TH} text-right`}>Budget</th><th className={`${TH} text-right`}>Actual</th><th className={`${TH} text-right`}>Per ha</th></tr></thead>
+            <tbody>{data.budgets.map((b) => (
+              <tr key={b.name} className={ROW} onClick={() => openRecord("Fertilizer Budget", b.name)}>
+                <td className={`${TD} font-medium`}>{b.fertilizer_programme ?? b.name}</td><td className={`${TD} text-right tabular-nums`}>{num(b.total_budget_ksh)}</td>
+                <td className={`${TD} text-right tabular-nums ${b.total_actual > b.total_budget_ksh ? "text-[var(--sd-data-red)]" : ""}`}>{num(b.total_actual)}</td>
+                <td className={`${TD} text-right tabular-nums`}>{num(b.cost_per_ha_actual)} / {num(b.cost_per_ha_budget)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
+      </Panel>
+
+      <Panel title="Latest leaf analyses" hint="Sampled blocks, with the variety and stage production has for them.">
+        {data.leaf_recent.length === 0 ? <Empty>No leaf analysis for this season yet.</Empty> : (
+          <table className="w-full text-[12.5px]">
+            <thead><tr><th className={TH}>Sampled</th><th className={TH}>Block</th><th className={TH}>Variety</th><th className={TH}>Stage</th><th className={TH}>Laboratory</th></tr></thead>
+            <tbody>{data.leaf_recent.map((r) => (
+              <tr key={r.name} className={ROW} onClick={() => openRecord("Leaf Analysis", r.name)}>
+                <td className={TD}>{date(r.sampling_date)}</td><td className={`${TD} font-medium`}>{r.block ?? "—"}</td>
+                <td className={TD}>{r.ctx_variety ?? "—"}</td><td className={TD}>{r.ctx_stage ?? "—"}</td><td className={TD}>{r.laboratory ?? "—"}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
+      </Panel>
+
+      <Panel title="Fertigation" hint="Active fertigation programmes, and how much of production grows under each.">
+        {data.fertigation.length === 0 ? <Empty>No active fertigation programme.</Empty> : (
+          <table className="w-full text-[12.5px]">
+            <thead><tr><th className={TH}>Programme</th><th className={TH}>Section</th><th className={TH}>Variety</th><th className={`${TH} text-right`}>Blocks</th><th className={`${TH} text-right`}>Ha</th></tr></thead>
+            <tbody>{data.fertigation.map((r) => (
+              <tr key={r.name} className={ROW} onClick={() => openRecord("Fertigation Programme", r.name)}>
+                <td className={`${TD} font-medium`}>{r.title ?? r.name}</td><td className={TD}>{r.section ?? "—"}</td><td className={TD}>{r.variety ?? "all"}</td>
+                <td className={`${TD} text-right tabular-nums`}>{num(r.ctx_blocks)}</td><td className={`${TD} text-right tabular-nums`}>{ha(r.ctx_area_ha)}</td>
               </tr>
             ))}</tbody>
           </table>

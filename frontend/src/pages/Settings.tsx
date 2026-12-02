@@ -7,10 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { getSettings, isError, saveSettings, type ApproverRow, type FarmRow, type Settings as Data } from "@/lib/api";
+import { FilterSelect } from "@/components/FilterSelect";
+import { getSettings, isError, saveSettings, type ApproverRow, type FarmRow, type LabourNorm, type Settings as Data } from "@/lib/api";
 
 const TH = "py-1.5 pr-3 text-left text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--sd-quiet)]";
 const EMPTY_FARM: FarmRow = { farm: "", is_active: 1, farm_manager: null, warehouse: null, default_profile: null, external_farm_code: null };
+const EMPTY_NORM: LabourNorm = { activity: "", application_method: null, basis: "", man_days_per_unit: 0, uom: null, wm_activity: null };
+const NO_METHOD = "Any method";
 
 /** Crop Nutrition's settings: the farms that plan feeding, who signs a programme, and the alert thresholds. */
 export function Settings() {
@@ -31,6 +34,7 @@ export function Settings() {
   const dirty = !!data && JSON.stringify(data) !== saved;
   const set = (patch: Partial<Data>) => setData((d) => (d ? { ...d, ...patch } : d));
   const setFarm = (i: number, patch: Partial<FarmRow>) => set({ farms: data!.farms.map((f, j) => (j === i ? { ...f, ...patch } : f)) });
+  const setNorm = (i: number, patch: Partial<LabourNorm>) => set({ labour_norms: data!.labour_norms.map((n, j) => (j === i ? { ...n, ...patch } : n)) });
   const setApprover = (i: number, patch: Partial<ApproverRow>) =>
     set({ programme_approvers: data!.programme_approvers.map((a, j) => (j === i ? { ...a, ...patch } : a)) });
   const save = async () => {
@@ -47,7 +51,7 @@ export function Settings() {
   };
 
   return (
-    <PageShell title="Settings" description="The farms that plan crop nutrition, who signs a programme off, and when to raise an alert."
+    <PageShell title="Settings" description="The farms that plan crop nutrition, who signs a programme off, when a season starts and an alert is raised, and how much labour each activity takes."
       actions={<Button type="button" disabled={!dirty || saving} onClick={() => void save()}>{saving ? "Saving…" : "Save"}</Button>}>
       {error && <p className="text-[13px] text-[var(--sd-data-red)]">{error}</p>}
       {data && (
@@ -103,10 +107,13 @@ export function Settings() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Alerts and approval</CardTitle>
-              <CardDescription>When a plan counts as due soon, when an application's quantity is flagged, and whether programmes go through the review workflow.</CardDescription>
+              <CardTitle>Season, alerts and approval</CardTitle>
+              <CardDescription>When a season starts, when a plan counts as due soon, when an application's quantity is flagged, and whether programmes go through the review workflow.</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1 text-[12.5px]">Season starts in
+                <FilterSelect label="Season starts in" className="w-40" value={data.season_start_month ?? ""} onChange={(v) => set({ season_start_month: v || null })} options={data.choices.season_start_month} />
+                <span className="text-[11.5px] text-[var(--sd-muted)]">A season named 2026/2027 starts in this month of 2026; rounds in earlier months fall in 2027.</span></label>
               <label className="grid gap-1 text-[12.5px]">Days ahead a plan counts as due
                 <Input type="number" min="0" className="h-8 w-28" value={data.upcoming_alert_days ?? ""} onChange={(e) => set({ upcoming_alert_days: e.target.value === "" ? null : Number(e.target.value) })} /></label>
               <label className="grid gap-1 text-[12.5px]">Variance flagged above (%)
@@ -114,6 +121,51 @@ export function Settings() {
               <label className="flex items-center gap-2 text-[12.5px]"><Switch checked={!!data.require_programme_approval} onCheckedChange={(v) => set({ require_programme_approval: v ? 1 : 0 })} /> Programmes go through the review workflow</label>
               <label className="grid gap-1 text-[12.5px]">Work on one farm only
                 <LinkInput doctype="Farm" label="Scope farm" value={data.scope_farm} onChange={(v) => set({ scope_farm: v })} className="h-8 w-64" placeholder="Every farm" /></label>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Labour</CardTitle>
+              <CardDescription>
+                How much labour each activity takes. Only activities with a norm count as labour; a norm for a method applies to that
+                method, one without a method to the rest.{data.wm_installed ? " The labour the plans need is sent to Work Management to be planned, costed and paid." : ""}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="mb-4 grid gap-3 sm:grid-cols-2">
+                {data.wm_installed && (
+                  <label className="flex items-center gap-2 text-[12.5px]"><Switch checked={!!data.labour_to_work_management} onCheckedChange={(v) => set({ labour_to_work_management: v ? 1 : 0 })} /> Send labour needs to Work Management</label>
+                )}
+                <label className="grid gap-1 text-[12.5px]">Plan labour this many weeks ahead
+                  <Input type="number" min="1" className="h-8 w-28" value={data.labour_horizon_weeks ?? ""} onChange={(e) => set({ labour_horizon_weeks: e.target.value === "" ? null : Number(e.target.value) })} /></label>
+              </div>
+              {data.labour_norms.length === 0 && <p className="mb-2 text-[13px] text-[var(--sd-muted)]">No norms yet: no labour is counted.</p>}
+              {data.labour_norms.length > 0 && (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[52rem] text-[12.5px]">
+                    <thead><tr><th className={TH}>Activity</th><th className={TH}>Method</th><th className={TH}>Per</th><th className={TH}>Man-days per unit</th>{data.wm_installed && <><th className={TH}>Work Management unit</th><th className={TH}>Work Management activity</th></>}<th /></tr></thead>
+                    <tbody>
+                      {data.labour_norms.map((n, i) => (
+                        <tr key={i} className="border-t border-[var(--sd-line)]">
+                          <td className="py-1 pr-2"><FilterSelect label={`Activity ${i + 1}`} className="w-44" value={n.activity} onChange={(v) => setNorm(i, { activity: v })} options={data.choices.activity} /></td>
+                          <td className="py-1 pr-2"><FilterSelect label={`Method ${i + 1}`} className="w-40" value={n.application_method ?? ""} allLabel={NO_METHOD} onChange={(v) => setNorm(i, { application_method: v || null })} options={data.choices.application_method} /></td>
+                          <td className="py-1 pr-2"><FilterSelect label={`Per ${i + 1}`} className="w-32" value={n.basis} onChange={(v) => setNorm(i, { basis: v })} options={data.choices.basis} /></td>
+                          <td className="py-1 pr-2"><Input type="number" min="0" step="any" aria-label={`Man-days per unit ${i + 1}`} className="h-8 w-28" value={n.man_days_per_unit ?? ""} onChange={(e) => setNorm(i, { man_days_per_unit: Number(e.target.value) || 0 })} /></td>
+                          {data.wm_installed && (
+                            <>
+                              <td className="py-1 pr-2"><LinkInput doctype="UOM" label={`Work Management unit ${i + 1}`} value={n.uom} onChange={(v) => setNorm(i, { uom: v })} className="h-8 w-36" /></td>
+                              <td className="py-1 pr-2"><Input aria-label={`Work Management activity ${i + 1}`} className="h-8 w-48" placeholder={n.activity || "Same as the activity"} value={n.wm_activity ?? ""} onChange={(e) => setNorm(i, { wm_activity: e.target.value || null })} /></td>
+                            </>
+                          )}
+                          <td className="py-1 text-right"><button type="button" aria-label={`Remove norm ${i + 1}`} className="p-1 text-[var(--sd-quiet)] hover:text-[var(--sd-data-red)]" onClick={() => set({ labour_norms: data.labour_norms.filter((_, j) => j !== i) })}><X className="h-3.5 w-3.5" /></button></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <Button type="button" size="sm" variant="ghost" className="mt-2" onClick={() => set({ labour_norms: [...data.labour_norms, { ...EMPTY_NORM }] })}><Plus className="h-3.5 w-3.5" /> Add norm</Button>
             </CardContent>
           </Card>
         </div>

@@ -19,21 +19,28 @@ export interface Boot {
   seasons: string[];
   can_manage: boolean;
   production_url: string;
+  /** Work Management is installed: labour can be sent there to be planned, costed and paid. */
+  wm_installed: boolean;
 }
 export const getBootstrap = () => rpc<Boot>("get_bootstrap");
 
 export interface PlanRow {
   block: string;
   fertilizer_product: string;
+  fertilizer_product_name?: string;
   application_month: string;
+  application_year?: number;
   total_kg_required: number;
   status: string;
+  /** due: days until its month starts (0 = this month) */
   days?: number;
+  /** overdue: days since its month ended */
+  days_overdue?: number;
 }
 export interface Overview {
   summary: { total_plans: number; applied: number; issued: number; planned: number; total_kg: number; blocks: number; pending_requests: number; pct_applied: number };
   kpis: { total_budget: number; total_actual: number; variance: number; variance_pct: number; cost_per_ha: number; cost_per_ha_budget: number; pct_complete: number; blocks: number; overdue: number; pending_requests: number };
-  due: { upcoming: PlanRow[]; overdue: PlanRow[] };
+  due: { upcoming: PlanRow[]; overdue: PlanRow[]; upcoming_count: number; overdue_count: number };
 }
 export const getOverview = (farm?: string | null, season?: string | null) => rpc<Overview>("get_overview", { farm, season });
 
@@ -49,13 +56,28 @@ export interface ApproverRow {
   approver: string;
   title: string | null;
 }
+export interface LabourNorm {
+  activity: string;
+  application_method: string | null;
+  basis: string;
+  man_days_per_unit: number;
+  uom: string | null;
+  wm_activity: string | null;
+}
 export interface Settings {
+  season_start_month: string | null;
   upcoming_alert_days: number | null;
   variance_threshold_pct: number | null;
   require_programme_approval: 0 | 1;
   scope_farm: string | null;
+  labour_to_work_management: 0 | 1;
+  labour_horizon_weeks: number | null;
   farms: FarmRow[];
   programme_approvers: ApproverRow[];
+  labour_norms: LabourNorm[];
+  /** the Select fields' choices, as the doctypes have them */
+  choices: { season_start_month: string[]; activity: string[]; application_method: string[]; basis: string[] };
+  wm_installed: boolean;
   can_manage: boolean;
 }
 export const getSettings = () => rpc<Settings>("get_settings");
@@ -83,8 +105,19 @@ export interface BlockRow {
   planting_year: number | null;
   variety: string | null;
   previous_year_yield_kg_ha: number;
+  /** where it stands in production today */
+  section_name: string | null;
+  current_stage: string | null;
+  cycle_week: number | null;
+  days_to_harvest: number | null;
+  labour_person_days: number | null;
+  /** where it stands in crop nutrition this season */
+  plans: number;
+  plans_applied: number;
+  last_application: string | null;
+  last_leaf_analysis: string | null;
 }
-export const listBlocks = (farm?: string | null) => rpc<{ rows: BlockRow[] }>("list_blocks", { farm });
+export const listBlocks = (farm?: string | null, season?: string | null) => rpc<{ rows: BlockRow[] }>("list_blocks", { farm, season });
 
 export interface AttendanceRow {
   name: string;
@@ -222,5 +255,60 @@ export interface Dashboard {
   variance: { name: string; block: string; fertilizer_product: string; fertilizer_product_name?: string; application_date: string; planned_quantity_kg: number; actual_quantity_applied_kg: number; variance_kg: number; variance_pct: number }[];
   recent: { block: string; fertilizer_product: string; fertilizer_product_name?: string; actual_quantity_applied_kg: number; application_date: string; supervisor: string | null; applied_in_full: 0 | 1 }[];
   attendance: Record<string, number> | null;
+  weekly: { week: string; kg: number }[];
+  store: { total: number; issued: number; waiting: number; latest: { name: string; transaction_date: string; state: string | null; block: string | null; fertilizer_product_name: string | null; qty: number }[] } | null;
+  corrections: { counts: Record<string, number>; pending: { name: string; request_type: string; block: string | null; fertilizer_product_name: string | null; original_quantity: number; corrected_quantity: number; requester_name: string | null; requested_on: string }[] } | null;
+  budgets: { name: string; season: string; fertilizer_programme: string | null; total_budget_ksh: number; total_actual: number; total_variance_ksh: number; cost_per_ha_budget: number; cost_per_ha_actual: number }[];
+  programmes: Record<string, number> | null;
+  leaf_recent: { name: string; block: string | null; sampling_date: string | null; laboratory: string | null; ctx_variety: string | null; ctx_stage: string | null }[];
+  fertigation: { name: string; title: string | null; section: string | null; variety: string | null; farm: string | null; ctx_blocks: number; ctx_area_ha: number }[];
+  production: { blocks: number; area_ha: number; plants: number; labour_person_days: number; labour_days: number; in_cycle: number; stages: { stage: string; blocks: number }[]; varieties: { variety: string; blocks: number }[] } | null;
 }
 export const getDashboard = (farm?: string | null, season?: string | null) => rpc<Dashboard>("get_dashboard", { farm, season });
+
+// -- labour: what the plans need, and Work Management's plan and actuals for it -------------------------------
+
+export interface LabourFigures {
+  man_days: number;
+  planned_person_days: number;
+  planned_cost: number;
+  actual_person_days: number;
+  actual_cost: number;
+  confirmed_cost: number;
+  paid_cost: number;
+}
+export interface LabourRow extends LabourFigures {
+  name: string;
+  farm: string | null;
+  block: string | null;
+  section: string | null;
+  activity: string;
+  method: string | null;
+  /** ISO week ("2026-W49") or month ("2026-12") */
+  period: string;
+  from_date: string;
+  to_date: string;
+  quantity: number;
+  basis: string | null;
+  uom: string | null;
+  wm_planner: string | null;
+  wm_note: string | null;
+  wm_state: string | null;
+  planned_qty: number;
+  actual_qty: number;
+}
+export interface Labour {
+  window: [string, string];
+  wm_installed: boolean;
+  wm_active: boolean;
+  has_norms: boolean;
+  totals: LabourFigures;
+  by_activity: (LabourFigures & { activity: string })[];
+  by_period: (LabourFigures & { period: string })[];
+  rows: LabourRow[];
+  result?: { window: [string, string]; needs: number; man_days: number; dropped: number; sent: number; notes: string[] };
+}
+export const getLabour = (farm?: string | null, from_date?: string | null, to_date?: string | null) =>
+  rpc<Labour>("get_labour", { farm, from_date, to_date });
+export const sendLabour = (farm?: string | null, from_date?: string | null, to_date?: string | null) =>
+  rpc<Labour>("send_labour", { farm, from_date, to_date });

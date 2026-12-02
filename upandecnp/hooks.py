@@ -20,11 +20,15 @@ production_record_doctypes = [
     "Fertilizer Programme", "Block Fertilizer Plan", "Fertilizer Application", "Fertilizer Store Request",
     "Correction Request", "Fertilizer Budget", "Leaf Analysis", "Leaf Analysis Norm", "Nutrition Calendar",
     "Nutrition Profile", "Fertilizer Product", "Crop Nutrition Planning Settings", "Fertigation Programme",
+    "Crop Nutrition Labour Need",
 ]
 
 _NAV = dict(group="Crop Nutrition", section_flag="uses_crop_nutrition")
 # The protocol's feeding is ours: production shows it on the protocol, read-only, through this hook.
 production_protocol_feeding = "upandecnp.upandecnp.fertigation.protocol_feeding"
+# What crop nutrition recorded on a block (applications, leaf analyses, plans due), shown on the block in
+# production's app (upande_production.production.logic.plugins.unit_activity). See docs/production-contract.md.
+production_unit_activity = "upandecnp.upandecnp.contract.unit_activity"
 
 production_nav = [
     dict(_NAV, label="Overview", icon="chart", url="/nutrition_app#/overview", doctype="Fertilizer Programme"),
@@ -44,7 +48,7 @@ add_to_apps_screen = [
 		"name": "upandecnp",
 		"logo": "/assets/upandecnp/images/cnp_logo.svg",
 		"title": "Crop Nutrition",
-		"route": "/app/upandecnp",
+		"route": "/app/crop-nutrition",
 	}
 ]
 
@@ -223,7 +227,13 @@ doc_events = {
         "validate": [
             "upandecnp.upandecnp.utils.farm_scope.set_farm_from_block",
             "upandecnp.upandecnp.utils.farm_scope.set_company_from_farm",
-        ]
+        ],
+        # the labour the plan needs (upandecnp.upandecnp.labour), sent on to Work Management when installed
+        "on_submit": "upandecnp.upandecnp.labour.on_plan_change",
+        "on_cancel": "upandecnp.upandecnp.labour.on_plan_change",
+    },
+    "Fertigation Programme": {
+        "on_update": "upandecnp.upandecnp.labour.on_fertigation_update",
     },
     "Fertilizer Budget": {
         "validate": [
@@ -280,8 +290,13 @@ scheduler_events = {
         "upandecnp.upandecnp.utils.alerts.check_upcoming_applications",
         "upandecnp.upandecnp.utils.alerts.check_low_stock",
         "upandecnp.upandecnp.utils.alerts.check_missed_applications",
+        # roll the labour horizon forward and bring Work Management's actuals back
+        "upandecnp.upandecnp.labour.scheduled_sync",
     ]
 }
+
+# Work Management's master plan asks installed apps what labour they will need (work_management.labour_sources).
+work_management_labour_sources = ["upandecnp.upandecnp.labour.wm_labour_demand"]
 
 # Testing
 # -------

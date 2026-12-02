@@ -87,6 +87,21 @@ def _attach_product_names(rows, code_field="fertilizer_product", name_field=None
     return rows
 
 
+def item_rates(codes):
+    """What one unit of each Item costs: its last purchase rate, else its
+    valuation rate. A site that has never bought fertiliser through ERPNext
+    (stock opened by reconciliation) has no purchase rate at all, and costing
+    by it alone makes every cost read 0."""
+    codes = [c for c in set(codes or []) if c]
+    if not codes:
+        return {}
+    return {
+        row.name: flt(row.last_purchase_rate) or flt(row.valuation_rate)
+        for row in frappe.get_all("Item", filters={"name": ["in", codes]},
+                                  fields=["name", "last_purchase_rate", "valuation_rate"])
+    }
+
+
 # --------------------------------------------------------------------------
 # Helpers shared by the field app's endpoints.
 # --------------------------------------------------------------------------
@@ -1169,7 +1184,7 @@ def get_monthly_breakdown(season=None, farm=None):
     price_cache = {}
     def price(prod):
         if prod not in price_cache:
-            price_cache[prod] = flt(frappe.db.get_value("Item", prod, "last_purchase_rate"))
+            price_cache[prod] = item_rates([prod]).get(prod, 0)
         return price_cache[prod]
 
     for prog in programmes:
@@ -1224,22 +1239,33 @@ def get_recent_activity(farm=None):
 
 @frappe.whitelist()
 def get_stock_levels(farm=None):
-    """Current stock for every fertilizer product actually scheduled for use -
-    pulled from Nutrition Calendar's Fertilizer Schedule (the real source of
-    which products matter for a farm), not a fixed list. Scoping by farm also
-    scopes which products are even considered, not just which warehouse."""
+    """Current stock for every fertilizer product the farm actually plans to
+    use - the Items on its submitted programmes' lines, plus the potassium
+    products its Nutrition Calendars schedule - not a fixed list. Scoping by
+    farm also scopes which products are even considered, not just which
+    warehouse. (A calendar's Fertilizer Schedule is keyed by nutrient, not by
+    product, so it cannot name the products.)"""
     farm = resolve_farm_scope(frappe.session.user, farm)
-    calendar_filters = {"farm": farm} if farm else {}
-    calendar_names = frappe.get_all("Nutrition Calendar", filters=calendar_filters, pluck="name")
+    scope = {"farm": farm} if farm else {}
 
-    products = []
-    if calendar_names:
-        products = frappe.get_all(
-            "Fertilizer Schedule",
-            filters={"parent": ["in", calendar_names]},
+    products = set()
+    programme_names = frappe.get_all("Fertilizer Programme", filters=dict(scope, docstatus=1), pluck="name")
+    if programme_names:
+        products.update(frappe.get_all(
+            "Fertilizer Programme Line",
+            filters={"parent": ["in", programme_names], "parenttype": "Fertilizer Programme"},
             pluck="fertilizer_product",
             distinct=True,
-        )
+        ))
+    calendar_names = frappe.get_all("Nutrition Calendar", filters=scope, pluck="name")
+    if calendar_names:
+        products.update(frappe.get_all(
+            "Potassium Schedule",
+            filters={"parent": ["in", calendar_names], "parenttype": "Nutrition Calendar"},
+            pluck="fertilizer_product",
+            distinct=True,
+        ))
+    products = [p for p in products if p]
     if not products:
         return []
 
@@ -1299,13 +1325,16 @@ def get_budget_summary(season=None, farm=None):
 
 @frappe.whitelist()
 def get_upcoming_and_overdue(farm=None, programme=None):
-    """Plans due in the next 30 days, and overdue plans (month passed, not applied)."""
+    """Plans due in the next 30 days (this month's included), and overdue
+    plans (their month over, not applied). A round's month is placed in its
+    season's year - see utils/season.py - so January of 2026/2027 is January
+    2027, not a January already gone."""
     farm = resolve_farm_scope(frappe.session.user, farm)
     from frappe.utils import today, getdate, date_diff
+    from upandecnp.upandecnp.utils.season import round_end, round_start, season_start_month
 
-    months = ["January","February","March","April","May","June",
-              "July","August","September","October","November","December"]
     today_date = getdate(today())
+    start_month = season_start_month()
 
     plan_filter = {"docstatus": 1, "status": ["in", ["Planned", "Issued"]]}
     if farm:
@@ -1315,29 +1344,29 @@ def get_upcoming_and_overdue(farm=None, programme=None):
 
     plans = frappe.get_all("Block Fertilizer Plan",
         filters=plan_filter,
-        fields=["block", "fertilizer_product", "application_month", "total_kg_required", "status"])
+        fields=["name", "block", "fertilizer_product", "fertilizer_product_name", "application_month",
+                "application_year", "season", "total_kg_required", "status"])
 
     upcoming, overdue = [], []
     for p in plans:
-        if p.application_month not in months:
+        start = round_start(p.application_month, p.application_year, p.season, start_month)
+        if not start:
             continue
-        idx = months.index(p.application_month) + 1
-        # Next occurrence
-        year = today_date.year if idx >= today_date.month else today_date.year + 1
-        due = getdate(f"{year}-{idx:02d}-01")
-        days = date_diff(due, today_date)
-        if 0 <= days <= 30:
-            upcoming.append({**p, "days": days})
-        # Overdue: month earlier this year, still pending
-        past_year = today_date.year if idx < today_date.month else today_date.year - 1
-        past_end = getdate(f"{past_year}-{idx:02d}-28")
-        if today_date > past_end and days > 60:  # its window has clearly passed
-            overdue.append(p)
+        end = round_end(p.application_month, p.application_year, p.season, start_month)
+        row = {**p, "application_year": start.year, "due_date": str(start)}
+        if end < today_date:
+            overdue.append(dict(row, days_overdue=date_diff(today_date, end)))
+            continue
+        days = max(date_diff(start, today_date), 0)
+        if days <= 30:
+            upcoming.append(dict(row, days=days))
 
-    upcoming.sort(key=lambda x: x["days"])
+    upcoming.sort(key=lambda x: (x["days"], x["block"] or ""))
+    overdue.sort(key=lambda x: (-x["days_overdue"], x["block"] or ""))
     _attach_product_names(upcoming)
     _attach_product_names(overdue)
-    return {"upcoming": upcoming[:10], "overdue": overdue[:10]}
+    return {"upcoming": upcoming[:10], "overdue": overdue[:10],
+            "upcoming_count": len(upcoming), "overdue_count": len(overdue)}
 
 
 @frappe.whitelist()
@@ -1440,7 +1469,7 @@ def get_manager_kpis(season=None, farm=None):
     cph_b = [flt(b.cost_per_ha_budget) for b in budgets if b.cost_per_ha_budget]
 
     # Overdue count (reuse logic)
-    overdue = len(get_upcoming_and_overdue(farm=farm).get("overdue", []))
+    overdue = get_upcoming_and_overdue(farm=farm).get("overdue_count", 0)
 
     # Pending requests
     request_filter = {"status": "Requested"}
@@ -1553,13 +1582,13 @@ DASHBOARD_MONTHS = ["January", "February", "March", "April", "May", "June",
                     "July", "August", "September", "October", "November", "December"]
 
 
-def _is_month_passed(month_name, today_date):
+def _is_month_passed(month_name, today_date, application_year=None, season=None):
+    """Whether a round's whole month is behind today_date, in the round's own
+    year: the plan's application_year, else its season (utils/season.py)."""
+    from upandecnp.upandecnp.utils.season import month_passed
     if month_name not in DASHBOARD_MONTHS:
         return False
-    month_idx = DASHBOARD_MONTHS.index(month_name) + 1
-    year = today_date.year if month_idx <= today_date.month else today_date.year - 1
-    month_end = frappe.utils.getdate(f"{year}-{month_idx:02d}-28")
-    return today_date > month_end
+    return month_passed(month_name, today_date, application_year, season)
 
 
 @frappe.whitelist()
@@ -1577,7 +1606,7 @@ def get_block_progress(farm=None, season=None):
         filters["season"] = season
 
     plans = frappe.get_all("Block Fertilizer Plan", filters=filters,
-        fields=["block", "section", "application_month", "status"])
+        fields=["block", "section", "application_month", "application_year", "season", "status"])
 
     today_date = frappe.utils.getdate(frappe.utils.today())
     priority = {"Behind Schedule": 0, "Pending": 1, "In Progress": 2, "Completed": 3}
@@ -1588,7 +1617,7 @@ def get_block_progress(farm=None, season=None):
             derived = "Completed"
         elif p.status == "Issued":
             derived = "In Progress"
-        elif _is_month_passed(p.application_month, today_date):
+        elif _is_month_passed(p.application_month, today_date, p.application_year, p.season):
             derived = "Behind Schedule"
         else:
             derived = "Pending"
@@ -1906,14 +1935,7 @@ def get_computed_budget(farm=None, season=None):
             {"parent": ["in", programme_names]},
         )
 
-    prices = {}
-    if required:
-        for row in frappe.get_all(
-            "Item",
-            filters={"name": ["in", list(required.keys())]},
-            fields=["name", "last_purchase_rate"],
-        ):
-            prices.setdefault(row.name, flt(row.last_purchase_rate))
+    prices = item_rates(list(required.keys())) if required else {}
 
     lines = []
     total = 0
@@ -2186,17 +2208,17 @@ def push_application(plan, reason=None, scope="product"):
         fields=["name", "application_month", "application_year"],
     )
 
-    base_year = cint(doc.application_year) or _season_start_year(doc.season)
+    from upandecnp.upandecnp.utils.season import round_year
+
     # Order by real calendar position so "everything after it" is unambiguous
-    # even once part of the chain has already rolled into the next year.
+    # even once part of the chain has already rolled into the next year. The
+    # year is the round's own (utils/season.py): a month before the season
+    # starts sits in the season's second year.
     def position(row):
-        year = cint(row.application_year) or base_year
+        year = round_year(row.application_month, row.application_year, doc.season)
         return (year, MONTHS.index(row.application_month) if row.application_month in MONTHS else 0)
 
-    here = position(frappe._dict({
-        "application_month": doc.application_month,
-        "application_year": doc.application_year or base_year,
-    }))
+    here = position(doc)
     affected = sorted(
         [r for r in siblings if position(r) >= here], key=position, reverse=True
     )
@@ -2204,8 +2226,7 @@ def push_application(plan, reason=None, scope="product"):
     moved = 0
     for row in affected:
         target = frappe.get_doc("Block Fertilizer Plan", row.name)
-        year = cint(target.application_year) or base_year
-        index = MONTHS.index(target.application_month) if target.application_month in MONTHS else 0
+        year, index = position(target)
         index += 1
         if index > 11:
             index, year = 0, year + 1
@@ -2222,13 +2243,6 @@ def push_application(plan, reason=None, scope="product"):
 
     frappe.db.commit()
     return {"moved": moved, "scope": scope}
-
-
-def _season_start_year(season):
-    """Seasons read "2025/2026"; the first year is the one the months start in."""
-    import re
-    match = re.search(r"(\d{4})", season or "")
-    return cint(match.group(1)) if match else cint(frappe.utils.nowdate()[:4])
 
 
 # ----------------------------------------------------------- the agronomist desk
@@ -3193,20 +3207,20 @@ def get_programme_summary(programme):
         if not row.fertilizer_item:
             continue
         if row.fertilizer_item not in prices:
-            prices[row.fertilizer_item] = flt(frappe.db.get_value(
-                "Item", row.fertilizer_item, "last_purchase_rate"))
+            prices[row.fertilizer_item] = item_rates([row.fertilizer_item]).get(row.fertilizer_item, 0)
         cost += flt(row.required_qty) * prices[row.fertilizer_item]
 
     plans = frappe.get_all(
         "Block Fertilizer Plan", filters={"fertilizer_programme": programme, "docstatus": 1},
-        fields=["status", "application_month"],
+        fields=["status", "application_month", "application_year", "season"],
     )
     total_rounds = len(plans)
     applied_rounds = sum(1 for p in plans if p.status in ("Applied", "Verified"))
     today_date = frappe.utils.getdate(frappe.utils.today())
     overdue_rounds = sum(
         1 for p in plans
-        if p.status in ("Planned", "Issued") and _is_month_passed(p.application_month, today_date)
+        if p.status in ("Planned", "Issued")
+        and _is_month_passed(p.application_month, today_date, p.application_year, p.season)
     )
 
     pending_requests = frappe.db.count(

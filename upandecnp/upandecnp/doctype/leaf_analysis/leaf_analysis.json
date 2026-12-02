@@ -44,7 +44,6 @@
    "label": "Section",
    "options": "Production Unit",
    "read_only": 1,
-   "fetch_from": "block.section",
    "link_filters": "[[\"Production Unit\",\"is_group\",\"=\",1]]"
   },
   {
@@ -52,8 +51,7 @@
    "fieldtype": "Link",
    "in_list_view": 1,
    "label": "Nutrition Profile",
-   "options": "Nutrition Profile",
-   "fetch_from": "block.crop"
+   "options": "Nutrition Profile"
   },
   {
    "fieldname": "farm",
@@ -135,7 +133,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-01 12:21:13.258607",
+ "modified": "2026-12-02 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "UpandeCNP",
  "name": "Leaf Analysis",

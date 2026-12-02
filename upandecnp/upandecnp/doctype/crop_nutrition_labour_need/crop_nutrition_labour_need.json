@@ -1,0 +1,288 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-02 10:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "UpandeCNP",
+ "name": "Crop Nutrition Labour Need",
+ "owner": "Administrator",
+ "modified": "2026-12-02 10:00:00.000000",
+ "modified_by": "Administrator",
+ "links": [],
+ "sort_field": "from_date",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "activity",
+ "search_fields": "block,activity,period",
+ "track_changes": 0,
+ "description": "The labour crop nutrition's plans need, per block, activity and week (or month). Kept by the app; Work Management plans and pays it when installed.",
+ "field_order": [
+  "need_key",
+  "farm",
+  "block",
+  "section",
+  "activity",
+  "method",
+  "column_break_a",
+  "period",
+  "from_date",
+  "to_date",
+  "quantity",
+  "basis",
+  "uom",
+  "man_days",
+  "sources",
+  "section_break_wm",
+  "wm_task",
+  "wm_planner",
+  "wm_state",
+  "wm_note",
+  "column_break_b",
+  "planned_qty",
+  "planned_person_days",
+  "planned_cost",
+  "column_break_c",
+  "actual_qty",
+  "actual_person_days",
+  "actual_cost",
+  "confirmed_cost",
+  "paid_cost",
+  "last_synced"
+ ],
+ "fields": [
+  {
+   "fieldname": "need_key",
+   "fieldtype": "Data",
+   "label": "Key",
+   "unique": 1,
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "farm",
+   "fieldtype": "Link",
+   "label": "Farm",
+   "options": "Farm",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "block",
+   "fieldtype": "Link",
+   "label": "Block",
+   "options": "Production Unit",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "section",
+   "fieldtype": "Link",
+   "label": "Section",
+   "options": "Production Unit",
+   "read_only": 1
+  },
+  {
+   "fieldname": "activity",
+   "fieldtype": "Data",
+   "label": "Activity",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "method",
+   "fieldtype": "Data",
+   "label": "Method",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_a",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "period",
+   "fieldtype": "Data",
+   "label": "Week / month",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "from_date",
+   "fieldtype": "Date",
+   "label": "From",
+   "read_only": 1
+  },
+  {
+   "fieldname": "to_date",
+   "fieldtype": "Date",
+   "label": "To",
+   "read_only": 1
+  },
+  {
+   "fieldname": "quantity",
+   "fieldtype": "Float",
+   "label": "Quantity",
+   "read_only": 1
+  },
+  {
+   "fieldname": "basis",
+   "fieldtype": "Data",
+   "label": "Per",
+   "read_only": 1
+  },
+  {
+   "fieldname": "uom",
+   "fieldtype": "Data",
+   "label": "Unit",
+   "read_only": 1
+  },
+  {
+   "fieldname": "man_days",
+   "fieldtype": "Float",
+   "label": "Man-days needed",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "sources",
+   "fieldtype": "Small Text",
+   "label": "From",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_wm",
+   "fieldtype": "Section Break",
+   "label": "Work Management"
+  },
+  {
+   "fieldname": "wm_task",
+   "fieldtype": "Data",
+   "label": "Activity (Task)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "wm_planner",
+   "fieldtype": "Data",
+   "label": "Planner",
+   "read_only": 1
+  },
+  {
+   "fieldname": "wm_state",
+   "fieldtype": "Data",
+   "label": "Planner state",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "wm_note",
+   "fieldtype": "Small Text",
+   "label": "Note",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_b",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "planned_qty",
+   "fieldtype": "Float",
+   "label": "Planned quantity",
+   "read_only": 1
+  },
+  {
+   "fieldname": "planned_person_days",
+   "fieldtype": "Float",
+   "label": "Planned person-days",
+   "read_only": 1
+  },
+  {
+   "fieldname": "planned_cost",
+   "fieldtype": "Currency",
+   "label": "Planned cost",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_c",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "actual_qty",
+   "fieldtype": "Float",
+   "label": "Done (quantity)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "actual_person_days",
+   "fieldtype": "Float",
+   "label": "Done (person-days)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "actual_cost",
+   "fieldtype": "Currency",
+   "label": "Cost recorded",
+   "read_only": 1
+  },
+  {
+   "fieldname": "confirmed_cost",
+   "fieldtype": "Currency",
+   "label": "Cost confirmed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "paid_cost",
+   "fieldtype": "Currency",
+   "label": "Paid",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_synced",
+   "fieldtype": "Datetime",
+   "label": "Last synced",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "create": 1,
+   "write": 1,
+   "delete": 1
+  },
+  {
+   "role": "CNP Farm Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "CNP Agronomist",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "General Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "Production Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  }
+ ]
+}

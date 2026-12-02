@@ -141,6 +141,17 @@ def blocks(farm=None, section=None, names=None):
 	return [b for b in (block(n) for n in block_names(farm, section, names)) if b]
 
 
+def context(names):
+	"""Where each block stands today, from production's contract (upande_production.production.logic.plugins):
+	{block: {unit_name, farm, section, section_name, variety, area_ha, plant_count, current_stage, cycle_week,
+	days_to_harvest, labour: {entries, workers, person_days, days}}}. {} on a production without it."""
+	try:
+		from upande_production.production.logic.plugins import units_context
+	except ImportError:
+		return {}
+	return units_context(names)
+
+
 # -- attendance: production's Casual Labour Attendance -----------------------------------------------
 # CNP's applicator register writes production's attendance (one row per employee per day). CNP checks the
 # supervisor owns the applicator before calling; the row then records the supervisor's user as marked_by

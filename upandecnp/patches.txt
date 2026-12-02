@@ -14,3 +14,4 @@ upandecnp.patches.sync_programme_workflow_state
 upandecnp.patches.seed_micro_fertilizer_products
 upandecnp.patches.create_correction_support
 upandecnp.patches.erase_section_tier_leaf_analyses
+upandecnp.patches.rename_workspace_to_crop_nutrition

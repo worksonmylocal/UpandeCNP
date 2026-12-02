@@ -6,6 +6,7 @@ Run via the Frappe scheduler (daily), once per active Farm.
 import frappe
 from frappe.utils import today, getdate, date_diff, flt
 from upandecnp.upandecnp import production
+from upandecnp.upandecnp.utils.season import month_passed, round_start
 
 MONTHS = ["January", "February", "March", "April", "May", "June",
           "July", "August", "September", "October", "November", "December"]
@@ -53,12 +54,13 @@ def check_upcoming_applications():
         plans = frappe.get_all(
             "Block Fertilizer Plan",
             filters={"status": "Planned", "docstatus": 1, "farm": farm.name},
-            fields=["name", "block", "fertilizer_product", "application_month", "total_kg_required"],
+            fields=["name", "block", "fertilizer_product", "application_month", "application_year", "season",
+                    "total_kg_required"],
         )
 
         upcoming = []
         for plan in plans:
-            target = month_to_next_date(plan.application_month, today_date)
+            target = round_start(plan.application_month, plan.application_year, plan.season)
             if not target:
                 continue
             days_until = date_diff(target, today_date)
@@ -151,18 +153,13 @@ def check_missed_applications():
         plans = frappe.get_all(
             "Block Fertilizer Plan",
             filters={"status": "Planned", "docstatus": 1, "farm": farm.name},
-            fields=["name", "block", "fertilizer_product", "application_month"],
+            fields=["name", "block", "fertilizer_product", "application_month", "application_year", "season"],
         )
 
         missed = []
         for plan in plans:
-            if plan.application_month not in MONTHS:
-                continue
-            month_idx = MONTHS.index(plan.application_month) + 1
-            # If the month is earlier in this calendar year, it has passed
-            year = today_date.year if month_idx <= today_date.month else today_date.year - 1
-            month_end = getdate(f"{year}-{month_idx:02d}-28")
-            if today_date > month_end:
+            # the round's own month and year (utils/season.py), not this calendar year's
+            if month_passed(plan.application_month, today_date, plan.application_year, plan.season):
                 missed.append(plan)
 
         if not missed:

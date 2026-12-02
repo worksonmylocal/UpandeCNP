@@ -82,7 +82,7 @@ function List({ boot, farm, onOpen }: { boot: Boot; farm: string | null; onOpen:
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[40rem] text-[12.5px]">
-                <thead><tr><th className={TH}>Programme</th><th className={TH}>Farm</th><th className={TH}>Season</th><th className={TH}>Covers</th><th className={TH}>Status</th></tr></thead>
+                <thead><tr><th className={TH}>Programme</th><th className={TH}>Farm</th><th className={TH}>Season</th><th className={TH}>Covers</th><th className={`${TH} text-right`} title="From production">Blocks</th><th className={`${TH} text-right`} title="From production">Ha</th><th className={TH}>Status</th></tr></thead>
                 <tbody>
                   {rows.map((r) => {
                     const s = stateOf({ docstatus: r.docstatus as number, workflow_state: r.workflow_state as string | null });
@@ -91,7 +91,9 @@ function List({ boot, farm, onOpen }: { boot: Boot; farm: string | null; onOpen:
                         <td className={`${TD} font-medium`}>{r.name}</td>
                         <td className={TD}>{r.farm}</td>
                         <td className={TD}>{r.season}</td>
-                        <td className={TD}>{r.scope_type}{r.programme_type === "Micro" ? " · micro" : ""}</td>
+                        <td className={TD}>{r.scope_type}{r.scope_type === "Section" && r.scope_section ? ` · ${r.scope_section}` : ""}{r.scope_type === "Block" && r.scope_block ? ` · ${r.scope_block}` : ""}{r.programme_type === "Micro" ? " · micro" : ""}</td>
+                        <td className={`${TD} text-right tabular-nums text-[var(--sd-muted)]`}>{r.ctx_blocks ? Number(r.ctx_blocks).toLocaleString() : "—"}</td>
+                        <td className={`${TD} text-right tabular-nums text-[var(--sd-muted)]`}>{r.ctx_area_ha ? Number(r.ctx_area_ha).toLocaleString(undefined, { maximumFractionDigits: 1 }) : "—"}</td>
                         <td className={TD}><Chip className={s.tone}>{s.label}</Chip></td>
                       </tr>
                     );

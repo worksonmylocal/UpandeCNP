@@ -1,0 +1,75 @@
+{
+ "actions": [],
+ "creation": "2026-12-02 10:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "istable": 1,
+ "module": "UpandeCNP",
+ "name": "Crop Nutrition Labour Norm",
+ "owner": "Administrator",
+ "modified": "2026-12-02 10:00:00.000000",
+ "modified_by": "Administrator",
+ "permissions": [],
+ "links": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "field_order": [
+  "activity",
+  "application_method",
+  "basis",
+  "man_days_per_unit",
+  "uom",
+  "wm_activity"
+ ],
+ "fields": [
+  {
+   "fieldname": "activity",
+   "fieldtype": "Select",
+   "label": "Activity",
+   "reqd": 1,
+   "in_list_view": 1,
+   "options": "Fertiliser application\nFertigation\nFoliar spray\nDrench / spray"
+  },
+  {
+   "fieldname": "application_method",
+   "fieldtype": "Select",
+   "label": "Method",
+   "in_list_view": 1,
+   "options": "\nHand\nBroadcast\nBranding\nMechanical spreader\nDrip Fertigation\nFertigation\nFoliar Spray\nOther",
+   "description": "Fertiliser applications only: the programme's method. Blank applies to any method without a row of its own."
+  },
+  {
+   "fieldname": "basis",
+   "fieldtype": "Select",
+   "label": "Per",
+   "reqd": 1,
+   "in_list_view": 1,
+   "options": "Area (ha)\nTrees\nKg applied\nApplications",
+   "description": "What the quantity is counted in. Fertigation, foliar and drench are counted per block per week."
+  },
+  {
+   "fieldname": "man_days_per_unit",
+   "fieldtype": "Float",
+   "label": "Man-days per unit",
+   "reqd": 1,
+   "in_list_view": 1,
+   "precision": "4"
+  },
+  {
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "label": "Work Management unit",
+   "options": "UOM",
+   "description": "The unit Work Management plans and pays this activity in."
+  },
+  {
+   "fieldname": "wm_activity",
+   "fieldtype": "Data",
+   "label": "Work Management activity",
+   "in_list_view": 1,
+   "description": "The activity (Task) it is planned as in Work Management. Blank uses the activity name."
+  }
+ ]
+}

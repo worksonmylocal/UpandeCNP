@@ -4,8 +4,9 @@ import { KpiCard, KpiGrid } from "@/components/KpiCard";
 import { FilterSelect } from "@/components/FilterSelect";
 import { RefreshButton } from "@/components/RefreshButton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getDashboard, getOverview, isError, type Boot, type Dashboard, type Overview as Data, type PlanRow } from "@/lib/api";
+import { getDashboard, getLabour, getOverview, isError, type Boot, type Dashboard, type Labour, type Overview as Data, type PlanRow } from "@/lib/api";
 import { OverviewPanels } from "@/pages/OverviewPanels";
+import { LabourPanel } from "@/pages/Labour";
 
 const kg = (n: number) => `${Math.round(n || 0).toLocaleString()} kg`;
 const money = (n: number) => Math.round(n || 0).toLocaleString();
@@ -31,8 +32,8 @@ function Plans({ title, hint, rows, empty }: { title: string; hint: string; rows
             <tbody>
               {rows.map((r, i) => (
                 <tr key={i} className="border-t border-[var(--sd-line)]">
-                  <td className="py-1.5 pr-3 font-medium">{r.block}</td><td className="py-1.5 pr-3">{r.fertilizer_product}</td>
-                  <td className="py-1.5 pr-3">{r.application_month}{r.days != null ? ` · in ${r.days} days` : ""}</td>
+                  <td className="py-1.5 pr-3 font-medium">{r.block}</td><td className="py-1.5 pr-3">{r.fertilizer_product_name || r.fertilizer_product}</td>
+                  <td className="py-1.5 pr-3">{r.application_month}{r.application_year ? ` ${r.application_year}` : ""}{r.days != null ? (r.days === 0 ? " · this month" : ` · in ${r.days} days`) : ""}</td>
                   <td className="py-1.5 pr-3 text-right tabular-nums">{Math.round(r.total_kg_required || 0).toLocaleString()}</td>
                 </tr>
               ))}
@@ -51,9 +52,11 @@ export function Overview({ boot, farm, onFarm }: { boot: Boot; farm: string | nu
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [panels, setPanels] = useState<Dashboard | null>(null);
+  const [labour, setLabour] = useState<Labour | null>(null);
   const load = () => {
     setLoading(true);
     void getDashboard(farm, season || null).then((r) => setPanels(isError(r) ? null : r));
+    void getLabour(farm).then((r) => setLabour(isError(r) ? null : r));
     void getOverview(farm, season || null).then((r) => {
       setLoading(false);
       if (isError(r)) setError(r.error);
@@ -96,8 +99,11 @@ export function Overview({ boot, farm, onFarm }: { boot: Boot; farm: string | nu
           hint={`${money(k?.total_actual ?? 0)} of ${money(k?.total_budget ?? 0)}`} loading={loading} tone={(k?.variance_pct ?? 0) > 0 ? "warning" : "default"} />
       </KpiGrid>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Plans title="Due next" hint="Block plans due in the next 30 days." rows={data?.due.upcoming ?? []} empty="Nothing due in the next 30 days." />
-        <Plans title="Overdue" hint="Block plans whose month has passed without an application." rows={data?.due.overdue ?? []} empty="Nothing overdue." />
+        <Plans title="Due next" hint={`Block plans due this month or in the next 30 days${(data?.due.upcoming_count ?? 0) > (data?.due.upcoming.length ?? 0) ? ` (the first ${data?.due.upcoming.length} of ${data?.due.upcoming_count})` : ""}.`}
+          rows={data?.due.upcoming ?? []} empty="Nothing due in the next 30 days." />
+        <Plans title="Overdue" hint={`Block plans whose month has passed without an application${(data?.due.overdue_count ?? 0) > (data?.due.overdue.length ?? 0) ? ` (the ${data?.due.overdue.length} longest overdue of ${data?.due.overdue_count})` : ""}.`}
+          rows={data?.due.overdue ?? []} empty="Nothing overdue." />
+        <LabourPanel data={labour} farm={farm} />
       </div>
       <OverviewPanels data={panels} loading={loading} />
     </PageShell>

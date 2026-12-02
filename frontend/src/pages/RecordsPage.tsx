@@ -18,6 +18,7 @@ function cell(c: Col, v: Row[string]) {
     case "kg": return `${Math.round(Number(v)).toLocaleString()} kg`;
     case "money": return Math.round(Number(v)).toLocaleString();
     case "number": return Number(v).toLocaleString();
+    case "ha": return Number(v).toLocaleString(undefined, { maximumFractionDigits: 1 });
     case "pct": return `${Math.round(Number(v))}%`;
     case "date": return new Date(String(v)).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
     case "check": return Number(v) ? "Yes" : "No";
@@ -28,6 +29,9 @@ function cell(c: Col, v: Row[string]) {
     default: return String(v);
   }
 }
+
+const NUMERIC = ["kg", "money", "number", "pct", "ha"];
+const PROD = "bg-[var(--sd-bg-soft)]";
 
 /** One record type's page: search it, filter it by farm, open any row (or a new one) in the app's own modal. */
 export function RecordsPage({ def, farm }: { def: RecordsPageDef; farm: string | null }) {
@@ -49,6 +53,11 @@ export function RecordsPage({ def, farm }: { def: RecordsPageDef; farm: string |
       setCanCreate(r.can_create);
     });
   };
+  const open = (name: string) => {
+    if (def.openInDesk) window.open(`/app/${def.doctype.toLowerCase().replace(/ /g, "-")}/${encodeURIComponent(name)}`, "_blank", "noopener");
+    else openRecord(def.doctype, name);
+  };
+  const hasProduction = def.columns.some((c) => c.production);
   useEffect(load, [def.doctype, farm, search, limit]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const on = (e: Event) => { if ((e as CustomEvent).detail?.doctype === def.doctype) load(); };
@@ -77,22 +86,29 @@ export function RecordsPage({ def, farm }: { def: RecordsPageDef; farm: string |
               <table className="w-full min-w-[40rem] text-[12.5px]">
                 <thead>
                   <tr className="text-left text-[11px] uppercase tracking-[0.1em] text-[var(--sd-quiet)]">
-                    {def.columns.map((c) => <th key={c.field} className={`py-1.5 pr-3 font-medium ${["kg", "money", "number", "pct"].includes(c.kind ?? "") ? "text-right" : ""}`}>{c.label}</th>)}
+                    {def.columns.map((c) => <th key={c.field} title={c.production ? "From production" : undefined}
+                      className={`py-1.5 pr-3 font-medium ${c.production ? `${PROD} pl-2` : ""} ${NUMERIC.includes(c.kind ?? "") ? "text-right" : ""}`}>{c.label}</th>)}
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((r) => (
                     <tr key={String(r.name)} className="cursor-pointer border-t border-[var(--sd-line)] hover:bg-[var(--sd-card)]"
-                      onClick={() => openRecord(def.doctype, String(r.name))} tabIndex={0}
-                      onKeyDown={(e) => { if (e.key === "Enter") openRecord(def.doctype, String(r.name)); }}>
+                      onClick={() => open(String(r.name))} tabIndex={0}
+                      onKeyDown={(e) => { if (e.key === "Enter") open(String(r.name)); }}>
                       {def.columns.map((c, i) => (
-                        <td key={c.field} className={`py-2 pr-3 ${i === 0 ? "font-medium text-[var(--sd-ink)]" : ""} ${["kg", "money", "number", "pct"].includes(c.kind ?? "") ? "text-right tabular-nums" : ""}`}>{cell(c, r[c.field])}</td>
+                        <td key={c.field} className={`py-2 pr-3 ${c.production ? `${PROD} pl-2 text-[var(--sd-muted)]` : ""} ${i === 0 ? "font-medium text-[var(--sd-ink)]" : ""} ${NUMERIC.includes(c.kind ?? "") ? "text-right tabular-nums" : ""}`}>{cell(c, r[c.field])}</td>
                       ))}
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+          )}
+          {hasProduction && rows && rows.length > 0 && (
+            <p className="mt-3 text-[11.5px] text-[var(--sd-quiet)]">
+              <span className={`mr-1.5 inline-block h-2.5 w-2.5 rounded-sm align-middle ${PROD}`} />
+              Shaded columns are production's: where the block stands today (its section, the variety growing, area, plants, crop stage and week).
+            </p>
           )}
           {rows && total > rows.length && (
             <div className="mt-3 flex items-center justify-between text-[12px] text-[var(--sd-muted)]">

@@ -6,17 +6,30 @@
  "engine": "InnoDB",
  "field_order": [
   "section_break_zcrd",
+  "season_start_month",
   "upcoming_alert_days",
   "variance_threshold_pct",
   "require_programme_approval",
   "scope_farm",
   "farms",
-  "programme_approvers"
+  "programme_approvers",
+  "labour_section",
+  "labour_to_work_management",
+  "labour_horizon_weeks",
+  "labour_norms"
  ],
  "fields": [
   {
    "fieldname": "section_break_zcrd",
    "fieldtype": "Section Break"
+  },
+  {
+   "default": "January",
+   "description": "A season named 2026/2027 starts in this month of 2026; rounds in earlier months fall in 2027. Decides when a round is due, overdue or behind schedule.",
+   "fieldname": "season_start_month",
+   "fieldtype": "Select",
+   "label": "Season starts in",
+   "options": "January\nFebruary\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\nNovember\nDecember"
   },
   {
    "default": "14",
@@ -57,13 +70,38 @@
    "label": "Programme sign-off",
    "options": "Crop Nutrition Approver",
    "description": "Who must sign a Fertilizer Programme before it can be submitted. Each person signs their own row."
+  },
+  {
+   "fieldname": "labour_section",
+   "fieldtype": "Section Break",
+   "label": "Labour",
+   "description": "How much labour each crop nutrition activity takes. When Work Management is installed, the labour the plans need is sent there to be planned, costed and paid."
+  },
+  {
+   "default": "1",
+   "fieldname": "labour_to_work_management",
+   "fieldtype": "Check",
+   "label": "Send labour needs to Work Management (when it is installed)"
+  },
+  {
+   "default": "4",
+   "fieldname": "labour_horizon_weeks",
+   "fieldtype": "Int",
+   "label": "Plan fertigation labour this many weeks ahead"
+  },
+  {
+   "fieldname": "labour_norms",
+   "fieldtype": "Table",
+   "label": "Labour norms",
+   "options": "Crop Nutrition Labour Norm",
+   "description": "Only activities with a norm are counted as labour."
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-01 12:24:23.356588",
+ "modified": "2026-12-02 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "UpandeCNP",
  "name": "Crop Nutrition Planning Settings",

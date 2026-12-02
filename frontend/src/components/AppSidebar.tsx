@@ -88,7 +88,7 @@ export function AppSidebar({
           {/* The animated Crop Nutrition mark (it draws its own disc); links to the
               Crop Nutrition workspace on the desk. Hover plays the feeding scene. */}
           <a
-            href="/app/upandecnp"
+            href="/app/crop-nutrition"
             title="Open the Crop Nutrition workspace"
             className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full group-data-[collapsible=icon]:size-[3rem]"
           >

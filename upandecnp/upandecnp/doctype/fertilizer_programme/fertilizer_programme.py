@@ -241,7 +241,7 @@ class FertilizerProgramme(Document):
 				"block": line.block,
 				"fertilizer_product": line.fertilizer_product,
 				"application_month": line.application_month,
-				"application_year": self.season_start_year(),
+				"application_year": self.round_year(line.application_month),
 				"yield_tier": line.yield_tier,
 				"application_rate_kg_ha": line.kg_per_ha_rate,
 				"dose_per_tree_g": line.dose_per_tree_g,
@@ -262,6 +262,12 @@ class FertilizerProgramme(Document):
 		import re
 		match = re.search(r"(\d{4})", self.season or "")
 		return int(match.group(1)) if match else int(frappe.utils.nowdate()[:4])
+
+	def round_year(self, month):
+		"""The calendar year of a round in `month`: the season's first year, or the next one for a month before
+		the season starts (Crop Nutrition Planning Settings > Season starts in)."""
+		from upandecnp.upandecnp.utils.season import round_year
+		return round_year(month, self.season_start_year(), self.season)
 
 	def create_material_requests(self):
 		from upandecnp.upandecnp.utils.integration import create_material_requests_for_programme
