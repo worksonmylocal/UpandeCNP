@@ -3,6 +3,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { Send } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { KpiCard, KpiGrid } from "@/components/KpiCard";
+import { DateRangePicker } from "@/components/DateRangePicker";
 import { FilterSelect } from "@/components/FilterSelect";
 import { RefreshButton } from "@/components/RefreshButton";
 import { RowsSkeleton } from "@/components/Loading";
@@ -10,7 +11,6 @@ import { Chip, TONE } from "@/components/StatusKit";
 import { useToast } from "@/components/Toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { getLabour, isError, sendLabour, type Boot, type Labour as Data, type LabourFigures } from "@/lib/api";
 import { qty, shortDate, trimQty } from "@/lib/format";
 import { openRecord } from "@/lib/open-record";
@@ -165,8 +165,11 @@ export function Labour({ boot, farm, onFarm }: { boot: Boot; farm: string | null
       actions={
         <div className="flex flex-wrap items-center gap-2">
           {boot.farms.length > 1 && <FilterSelect label="Farm" value={farm ?? ""} onChange={(v) => onFarm(v || null)} options={boot.farms} allLabel="All farms" />}
-          <Input type="date" aria-label="From" className="h-8 w-40" value={from || data?.window[0] || ""} onChange={(e) => setFrom(e.target.value)} />
-          <Input type="date" aria-label="To" className="h-8 w-40" value={to || data?.window[1] || ""} onChange={(e) => setTo(e.target.value)} />
+          <DateRangePicker
+            label="Period"
+            value={{ from: from || data?.window[0] || "", to: to || data?.window[1] || "" }}
+            onChange={(r) => { setFrom(r.from); setTo(r.to); }}
+          />
           <RefreshButton onClick={load} loading={loading} label="labour" />
           {boot.wm_installed && (
             <Button type="button" size="sm" disabled={sending || !data?.has_norms || !data?.wm_active} onClick={() => void send()}

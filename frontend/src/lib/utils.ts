@@ -30,6 +30,17 @@ export function todayISO(): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+/** ISO-8601 week number (Monday start) of a local date. */
+export function isoWeek(date: Date): number {
+  const d = new Date(
+    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()),
+  );
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+}
+
 /** A Date as the YYYY-MM-DD the API speaks. Local parts, not UTC: the farm's
  *  day is the farm's day, and toISOString() would shift it across midnight
  *  for anyone east of Greenwich. */

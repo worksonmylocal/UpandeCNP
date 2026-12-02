@@ -3,7 +3,7 @@ import { PageShell } from "@/components/PageShell";
 import { RefreshButton } from "@/components/RefreshButton";
 import { RowsSkeleton } from "@/components/Loading";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/DatePicker";
 import { isError, listAttendance, type AttendanceRow } from "@/lib/api";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -28,7 +28,7 @@ export function Attendance({ farm }: { farm: string | null }) {
   return (
     <PageShell title="Attendance" eyebrow={farm ?? "Crop Nutrition"}
       description="Who was in the field on the day, as the supervisors marked them, and the block each was on."
-      actions={<div className="flex items-center gap-2"><Input type="date" aria-label="Day" className="h-8 w-40" value={date} onChange={(e) => setDate(e.target.value || today())} /><RefreshButton onClick={load} loading={loading} label="attendance" /></div>}>
+      actions={<div className="flex items-center gap-2"><DatePicker aria-label="Day" value={date} onChange={(d) => setDate(d || today())} /><RefreshButton onClick={load} loading={loading} label="attendance" /></div>}>
       {error && <p className="mb-3 text-[13px] text-[var(--sd-data-red)]">{error}</p>}
       <Card>
         <CardContent className="pt-4">

@@ -157,7 +157,7 @@ export function FieldInput({
     case "Select":
       return <SelectField label={label} className={h} value={value == null ? "" : String(value)} onChange={onChange} choices={spec.choices ?? []} />;
     case "Date":
-      return <DatePicker aria-label={label} className={h} value={value ? String(value).slice(0, 10) : ""} onChange={(v) => onChange(v || null)} />;
+      return <DatePicker variant="field" aria-label={label} className={h} value={value ? String(value).slice(0, 10) : ""} onChange={(v) => onChange(v || null)} />;
     case "Link":
       return <LinkPicker doctype={spec.options ?? ""} value={value ? String(value) : ""} onChange={(v) => onChange(v || null)} titles={titles} className={h} />;
     case "Int":
