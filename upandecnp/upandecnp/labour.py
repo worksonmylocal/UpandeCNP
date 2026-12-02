@@ -30,7 +30,7 @@ Three settings shape what is sent (Crop Nutrition Planning Settings, Labour):
                                        one has passed and the month has not. Whole month: the month, from today.
                                        A re-sync moves a planner WM still treats as a request to the new dates.
     Follow production's labour mode    On: sent only while production sends its own labour to WM (wm_bridge.active:
-                                       WM installed and Production Settings > Labour mode is "Automatic"); with
+                                       WM installed and Upande Production Settings > Labour mode is "Automatic"); with
                                        "Built-in only" the needs stay here, noted. Off: CNP's own switch decides.
     Planned person-days                Round up / to nearest / keep decimals: each need's person-days (quantity /
                                        daily target) as shown here and as set on its planner. WM works the figure
@@ -89,7 +89,7 @@ def wm_installed() -> bool:
 
 
 def production_mode():
-	"""Production's Labour mode (Production Settings), with production's own default when never set."""
+	"""Production's Labour mode (Upande Production Settings), with production's own default when never set."""
 	try:
 		from upande_production.production.logic import labour as production_labour
 

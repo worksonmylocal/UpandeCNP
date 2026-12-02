@@ -80,8 +80,8 @@ def _block_fixtures(tag, company, warehouse=None, area=2):
 
 def _production_mode(mode):
 	"""Production's Labour mode for this test only (not committed: the test's rollback puts it back)."""
-	frappe.db.set_single_value("Production Settings", "labour_mode", mode)
-	frappe.clear_document_cache("Production Settings", "Production Settings")
+	frappe.db.set_single_value("Upande Production Settings", "labour_mode", mode)
+	frappe.clear_document_cache("Upande Production Settings", "Upande Production Settings")
 
 
 def _plan(unit, kg=100):
@@ -242,7 +242,7 @@ class TestLabourNeeds(IntegrationTestCase):
 	def tearDown(self):
 		frappe.db.rollback()
 		frappe.clear_document_cache(labour.SETTINGS, labour.SETTINGS)
-		frappe.clear_document_cache("Production Settings", "Production Settings")
+		frappe.clear_document_cache("Upande Production Settings", "Upande Production Settings")
 
 	def _needs(self):
 		return {r.need_key: r for r in frappe.get_all(labour.NEED, filters={"block": self.unit.name},

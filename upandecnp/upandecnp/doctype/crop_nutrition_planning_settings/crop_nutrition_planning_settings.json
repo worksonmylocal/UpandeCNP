@@ -114,7 +114,7 @@
    "fieldname": "labour_follow_production",
    "fieldtype": "Check",
    "label": "Follow production's labour mode",
-   "description": "On: labour goes to Work Management only when production's Labour mode (Production Settings) sends production's own labour there; otherwise the needs are kept here with a note. Off: the switch above alone decides."
+   "description": "On: labour goes to Work Management only when production's Labour mode (Upande Production Settings) sends production's own labour there; otherwise the needs are kept here with a note. Off: the switch above alone decides."
   },
   {
    "default": "Round up to whole days",
