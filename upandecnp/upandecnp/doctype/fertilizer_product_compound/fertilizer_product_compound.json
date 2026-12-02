@@ -1,0 +1,41 @@
+{
+ "actions": [],
+ "creation": "2026-12-02 09:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "compound",
+  "percent"
+ ],
+ "fields": [
+  {
+   "fieldname": "compound",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Compound",
+   "options": "Chemical Compound",
+   "reqd": 1
+  },
+  {
+   "description": "Share of the product's weight that is this compound (as sold, water of crystallisation included in the compound if it is in its formula).",
+   "fieldname": "percent",
+   "fieldtype": "Percent",
+   "in_list_view": 1,
+   "label": "% of product",
+   "reqd": 1
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-02 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "UpandeCNP",
+ "name": "Fertilizer Product Compound",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -1,0 +1,106 @@
+/* The rig figure's tones: the anatomy kit's iso tones, mapped onto the app's warm-paper tokens.
+   Flip them under [data-theme="dark"] (or a .dark ancestor) without touching the drawing. */
+.cnp-rig {
+  --anatomy-card: var(--sd-card, #fff);
+  --anatomy-paper: var(--sd-card, #fff);
+  --anatomy-text: var(--sd-text, #3a3a34);
+  --anatomy-muted: var(--sd-quiet, #8a8780);
+  --anatomy-face: #ffffff;
+  --anatomy-top: #ffffff;
+  --anatomy-shade-0: #dddad2;
+  --anatomy-shade-1: #e6e3db;
+  --anatomy-shade-2: #eeebe4;
+  --anatomy-shade-3: #f6f4ef;
+  --anatomy-lit-top: #ffffff;
+  --anatomy-lit-shade: #efede7;
+  --anatomy-hi: var(--sd-ink, #0a0a0a);
+  --anatomy-mid: #8a8780;
+  --anatomy-lo: #b7b3aa;
+  --anatomy-faint: #d8d4cb;
+  --anatomy-lit: #000000;
+  --anatomy-halo: #8a8780;
+  --anatomy-halo-opacity: 0.3;
+  --anatomy-dot: #3a3a34;
+  --anatomy-weight: 0.6px;
+  --rig-liquid: var(--sd-data-cyan, #2ba6e0);
+  --rig-precipitate: #6f6b63;
+  --rig-clash: var(--sd-data-red, #e63946);
+  --rig-display: #1f2a24;
+  --rig-display-ink: #c8f5d6;
+}
+.cnp-rig[data-theme="dark"], .dark .cnp-rig {
+  --anatomy-card: #131313; --anatomy-paper: #131313; --anatomy-text: #a3a3a3; --anatomy-muted: #6e6e6e;
+  --anatomy-face: #1b1b1b; --anatomy-top: #1c1c1c;
+  --anatomy-shade-0: #0f0f0f; --anatomy-shade-1: #121212; --anatomy-shade-2: #151515; --anatomy-shade-3: #181818;
+  --anatomy-lit-top: #262626; --anatomy-lit-shade: #1d1d1d;
+  --anatomy-hi: #d4d4d4; --anatomy-mid: #6a6a6a; --anatomy-lo: #3e3e3e; --anatomy-faint: #2a2a2a; --anatomy-lit: #ffffff;
+  --anatomy-halo: #050505; --anatomy-halo-opacity: 0.9; --anatomy-dot: #e6e6e6;
+  --rig-precipitate: #d6d2c8; --rig-display: #0c120e;
+}
+.cnp-rig .iso-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.cnp-rig .iso-svg path, .cnp-rig .iso-svg circle { vector-effect: non-scaling-stroke; }
+.cnp-rig .iso-fill { fill: var(--anatomy-paper); stroke: none; }
+.cnp-rig .iso-solid[data-lit] > .iso-fill { fill: var(--anatomy-face); }
+.cnp-rig .iso-shade, .cnp-rig .iso-top { stroke: none; }
+.cnp-rig .iso-shade[data-shade="0"] { fill: var(--anatomy-shade-0); }
+.cnp-rig .iso-shade[data-shade="1"] { fill: var(--anatomy-shade-1); }
+.cnp-rig .iso-shade[data-shade="2"] { fill: var(--anatomy-shade-2); }
+.cnp-rig .iso-shade[data-shade="3"] { fill: var(--anatomy-shade-3); }
+.cnp-rig .iso-top { fill: var(--anatomy-top); }
+.cnp-rig .iso-solid[data-lit] > .iso-top { fill: var(--anatomy-lit-top); }
+.cnp-rig .iso-solid[data-lit] > .iso-shade { fill: var(--anatomy-lit-shade); }
+.cnp-rig .iso-solid[data-lit] > .iso-edge { stroke: var(--anatomy-lit); }
+.cnp-rig .iso-halo { fill: var(--anatomy-halo); stroke: none; filter: blur(9px); opacity: var(--anatomy-halo-opacity); transform: translateY(3px); }
+.cnp-rig .iso-line { fill: none; stroke: var(--anatomy-lo); stroke-width: var(--anatomy-weight); stroke-linecap: round; stroke-linejoin: round; }
+.cnp-rig .iso-line[data-tone="hi"] { stroke: var(--anatomy-hi); }
+.cnp-rig .iso-line[data-tone="mid"] { stroke: var(--anatomy-mid); }
+.cnp-rig .iso-line[data-tone="lo"] { stroke: var(--anatomy-lo); }
+.cnp-rig .iso-line[data-tone="faint"] { stroke: var(--anatomy-faint); }
+.cnp-rig .iso-line[data-tone="lit"] { stroke: var(--anatomy-lit); stroke-width: 0.9px; }
+.cnp-rig .iso-dots circle { fill: var(--anatomy-dot); stroke: none; opacity: 0.32; }
+.cnp-rig .iso-dots[data-tone="hi"] circle { opacity: 0.85; }
+.cnp-rig .iso-dots[data-tone="mid"] circle { opacity: 0.45; }
+.cnp-rig .iso-dots[data-tone="lo"] circle { opacity: 0.22; }
+.cnp-rig .iso-face-text { fill: var(--anatomy-mid); font-family: var(--sd-font, inherit); font-variant-numeric: tabular-nums; }
+
+/* the stock seen through the tank wall, its column in the sight tube, the settled solids */
+.cnp-rig .rig-liquid { fill: var(--rig-liquid); stroke: none; transition: opacity 400ms ease; }
+.cnp-rig .rig-column > .iso-fill, .cnp-rig .rig-column > .iso-top, .cnp-rig .rig-column > .iso-shade { fill: var(--rig-liquid); opacity: 0.55; }
+.cnp-rig .rig-level { fill: none; stroke: var(--rig-liquid); stroke-width: 0.9px; stroke-linecap: round; }
+.cnp-rig .rig-sludge { fill: var(--rig-precipitate); opacity: 0.38; stroke: none; }
+.cnp-rig .rig-grain { fill: var(--rig-precipitate); stroke: none; }
+.cnp-rig .rig-lamp .iso-top, .cnp-rig .rig-lamp .iso-shade { transition: fill 300ms ease; }
+.cnp-rig .rig-lamp[data-on] .iso-top, .cnp-rig .rig-lamp[data-on] .iso-shade, .cnp-rig .rig-lamp[data-on] .iso-fill { fill: var(--rig-clash); }
+.cnp-rig .rig-flow { fill: none; stroke: var(--rig-liquid); stroke-width: 1.1px; stroke-linecap: round; stroke-dasharray: 1.6 5.4; animation: rig-flow 1.2s linear infinite; }
+.cnp-rig .rig-water { fill: none; stroke: var(--rig-liquid); stroke-width: 0.8px; stroke-linecap: round; stroke-dasharray: 2 7; opacity: 0.6; animation: rig-flow 0.9s linear infinite; }
+.cnp-rig [data-still] .rig-flow, .cnp-rig [data-still] .rig-water { animation: none; }
+.cnp-rig .rig-display { fill: var(--rig-display); stroke: var(--anatomy-mid); stroke-width: 0.6px; vector-effect: non-scaling-stroke; }
+.cnp-rig .rig-display-text { fill: var(--rig-display-ink); font-weight: 600; }
+.cnp-rig .rig-display-unit { fill: var(--rig-display-ink); opacity: 0.75; }
+.cnp-rig [data-part] { cursor: default; }
+@keyframes rig-flow { to { stroke-dashoffset: -14; } }
+@media (prefers-reduced-motion: reduce) { .cnp-rig .rig-flow, .cnp-rig .rig-water { animation: none; } }
+
+/* the card */
+.cnp-rig .rig-plate { position: relative; padding: 40px 18px 46px; border-radius: var(--sd-radius-lg, 12px); background: var(--anatomy-card);
+  box-shadow: 0 0 0 1px var(--sd-line, rgba(10,10,10,.08)), var(--sd-shadow-inset, none); outline: none; }
+.cnp-rig .rig-plate:focus-visible { box-shadow: 0 0 0 2px var(--anatomy-hi); }
+.cnp-rig .rig-corner { position: absolute; color: var(--anatomy-muted); font-size: 11px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.cnp-rig .rig-corner[data-corner="fig"] { top: 14px; left: 16px; color: var(--anatomy-text); font-weight: 600; }
+.cnp-rig .rig-corner[data-corner="title"] { top: 14px; right: 16px; }
+.cnp-rig .rig-corner[data-corner="hint"] { bottom: 14px; left: 16px; }
+.cnp-rig .rig-corner[data-corner="readout"] { bottom: 14px; right: 16px; color: var(--anatomy-text); text-align: right; max-width: 70%; }
+@media (max-width: 560px) {
+  .cnp-rig .rig-plate { padding: 36px 8px 62px; }
+  .cnp-rig .rig-corner[data-corner="hint"] { bottom: 36px; }
+  .cnp-rig .rig-corner[data-corner="readout"] { left: 16px; max-width: none; }
+}
+.cnp-rig .rig-legend { margin-top: 10px; display: grid; gap: 8px; color: var(--anatomy-muted); font-size: 12.5px; line-height: 1.55; }
+.cnp-rig .rig-keys { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.cnp-rig .rig-key { display: inline-flex; align-items: center; gap: 6px; }
+.cnp-rig .rig-swatch { width: 14px; height: 8px; border-radius: 2px; flex: none; }
+.cnp-rig .rig-table { width: 100%; border-collapse: collapse; font-size: 12px; color: var(--anatomy-text); }
+.cnp-rig .rig-table th, .cnp-rig .rig-table td { padding: 4px 8px 4px 0; text-align: right; border-top: 1px solid var(--sd-line, rgba(10,10,10,.08)); font-variant-numeric: tabular-nums; }
+.cnp-rig .rig-table th:first-child, .cnp-rig .rig-table td:first-child { text-align: left; }
+.cnp-rig .rig-table thead th { border-top: 0; font-weight: 500; color: var(--anatomy-muted); }
+.cnp-rig details > summary { cursor: pointer; width: fit-content; }

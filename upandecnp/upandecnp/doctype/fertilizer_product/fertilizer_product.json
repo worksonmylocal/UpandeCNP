@@ -15,7 +15,9 @@
   "column_break_fp",
   "item_group",
   "search_terms",
-  "exclude_terms"
+  "exclude_terms",
+  "section_compounds",
+  "compounds"
  ],
  "fields": [
   {
@@ -75,13 +77,25 @@
    "fieldname": "exclude_terms",
    "fieldtype": "Small Text",
    "label": "Exclude Terms"
+  },
+  {
+   "fieldname": "section_compounds",
+   "fieldtype": "Section Break",
+   "label": "Chemistry"
+  },
+  {
+   "fieldname": "compounds",
+   "fieldtype": "Table",
+   "label": "Compounds",
+   "options": "Fertilizer Product Compound",
+   "description": "What the product is made of, by weight. The mix lab uses it to work out the ions a tank releases and which ones clash."
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "istable": 0,
  "links": [],
- "modified": "2026-10-02 20:00:00.000000",
+ "modified": "2026-12-02 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "UpandeCNP",
  "name": "Fertilizer Product",

@@ -76,6 +76,7 @@ export interface Settings {
   labour_round_week: number | null;
   labour_follow_production: 0 | 1;
   labour_person_days: string | null;
+  lookup_pubchem: 0 | 1;
   farms: FarmRow[];
   programme_approvers: ApproverRow[];
   labour_norms: LabourNorm[];

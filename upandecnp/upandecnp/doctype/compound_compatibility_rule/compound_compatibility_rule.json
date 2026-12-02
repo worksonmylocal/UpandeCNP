@@ -1,0 +1,161 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "field:rule_name",
+ "creation": "2026-12-02 09:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "section_main",
+  "rule_name",
+  "ion_a",
+  "ion_b",
+  "severity",
+  "enabled",
+  "column_break_main",
+  "ph_above",
+  "ph_below",
+  "product_formed",
+  "section_text",
+  "effect",
+  "advice"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_main",
+   "fieldtype": "Section Break"
+  },
+  {
+   "description": "A short name, e.g. Calcium with sulphate.",
+   "fieldname": "rule_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Rule",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "ion_a",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Ion A",
+   "options": "Chemical Compound",
+   "reqd": 1
+  },
+  {
+   "description": "Leave empty for a rule about ion A alone (e.g. a chelate that breaks down above a pH).",
+   "fieldname": "ion_b",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Ion B",
+   "options": "Chemical Compound"
+  },
+  {
+   "default": "Severe",
+   "fieldname": "severity",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Severity",
+   "options": "Severe\nCaution\nInfo"
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled"
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "The rule applies only when the tank's pH is above this (empty = any pH).",
+   "fieldname": "ph_above",
+   "fieldtype": "Float",
+   "label": "Only above pH"
+  },
+  {
+   "description": "The rule applies only when the tank's pH is below this (empty = any pH).",
+   "fieldname": "ph_below",
+   "fieldtype": "Float",
+   "label": "Only below pH"
+  },
+  {
+   "description": "What comes out of solution, e.g. calcium sulfate. Shown beside the two ions in 3D.",
+   "fieldname": "product_formed",
+   "fieldtype": "Link",
+   "label": "Forms",
+   "options": "Chemical Compound"
+  },
+  {
+   "fieldname": "section_text",
+   "fieldtype": "Section Break"
+  },
+  {
+   "description": "What happens, e.g. precipitates as calcium sulphate (gypsum).",
+   "fieldname": "effect",
+   "fieldtype": "Data",
+   "label": "Effect",
+   "reqd": 1
+  },
+  {
+   "description": "What to do, e.g. keep them in separate A and B tanks.",
+   "fieldname": "advice",
+   "fieldtype": "Small Text",
+   "label": "Advice"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-02 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "UpandeCNP",
+ "name": "Compound Compatibility Rule",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "CNP Agronomist",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Field Worker"
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "General Manager",
+   "share": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "rule_name"
+}

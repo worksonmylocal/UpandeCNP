@@ -12,6 +12,7 @@ def before_uninstall():
     """
     remove_material_request_custom_fields()
     remove_employee_custom_fields()
+    remove_item_custom_fields()
     remove_roles()
     frappe.db.commit()
     print("UpandeCNP: uninstall cleanup complete.")
@@ -28,6 +29,14 @@ def remove_material_request_custom_fields():
 def remove_employee_custom_fields():
     for fieldname in ("custom_field_supervisor", "custom_assigned_block"):
         name = f"Employee-{fieldname}"
+        if frappe.db.exists("Custom Field", name):
+            frappe.delete_doc("Custom Field", name, ignore_permissions=True, force=True)
+            print(f"UpandeCNP: removed Custom Field {name}")
+
+
+def remove_item_custom_fields():
+    for fieldname in ("custom_fertiliser_compounds", "custom_fertiliser_chemistry"):
+        name = f"Item-{fieldname}"
         if frappe.db.exists("Custom Field", name):
             frappe.delete_doc("Custom Field", name, ignore_permissions=True, force=True)
             print(f"UpandeCNP: removed Custom Field {name}")

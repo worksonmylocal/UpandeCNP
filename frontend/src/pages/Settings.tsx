@@ -126,6 +126,21 @@ export function Settings() {
 
           <Card>
             <CardHeader>
+              <CardTitle>Chemistry</CardTitle>
+              <CardDescription>Where a compound's formula, mass and structure come from.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <label className="grid gap-1 text-[12.5px]">
+                <span className="flex items-center gap-2"><Switch checked={!!data.lookup_pubchem} onCheckedChange={(v) => set({ lookup_pubchem: v ? 1 : 0 })} /> Look up structures on PubChem</span>
+                <span className="max-w-[68ch] text-[11.5px] text-[var(--sd-muted)]">
+                  On: a compound can be fetched from PubChem's public service by its name or CID (nothing else is sent) and is kept here, so the app never calls PubChem from a browser. Off: compounds are entered by hand.
+                </span>
+              </label>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
               <CardTitle>Labour</CardTitle>
               <CardDescription>
                 How much labour each activity takes. Only activities with a norm count as labour; a norm for a method applies to that

@@ -1,0 +1,52 @@
+{
+ "actions": [],
+ "creation": "2026-12-02 09:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "ion",
+  "charge",
+  "moles_per_mole"
+ ],
+ "fields": [
+  {
+   "description": "The ion (itself a Chemical Compound, kind Ion) this compound releases in water.",
+   "fieldname": "ion",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Ion",
+   "options": "Chemical Compound",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "ion.charge",
+   "fetch_if_empty": 1,
+   "fieldname": "charge",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Charge"
+  },
+  {
+   "default": "1",
+   "description": "How many of this ion one formula unit releases, e.g. 2 nitrate per calcium nitrate.",
+   "fieldname": "moles_per_mole",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Moles per mole",
+   "reqd": 1
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-02 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "UpandeCNP",
+ "name": "Chemical Compound Ion",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

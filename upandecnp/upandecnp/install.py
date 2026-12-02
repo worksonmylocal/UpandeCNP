@@ -7,6 +7,7 @@ def after_install():
     create_material_request_custom_field()
     create_correction_support()
     create_employee_custom_fields()
+    create_item_compound_field()
     frappe.db.commit()
     print("UpandeCNP: post-install setup complete.")
 
@@ -160,3 +161,20 @@ def ensure_section_flag():
         "insert_after": "enabled", "default": "0",
         "description": "Shows Crop Nutrition (UpandeCNP) in this section's sidebar: programmes, plans, applications and leaf analysis.",
     }]}, ignore_validate=True)
+
+
+def create_item_compound_field():
+    """An Item used as fertiliser can carry its own composition (the same rows a Fertilizer Product has), so the
+    mix lab can work with a stock item directly. Idempotent; runs on install and on every migrate."""
+    from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+    if not frappe.db.exists("DocType", "Fertilizer Product Compound"):
+        return
+    if frappe.db.exists("Custom Field", "Item-custom_fertiliser_compounds"):
+        return
+    create_custom_fields({"Item": [
+        {"fieldname": "custom_fertiliser_chemistry", "fieldtype": "Section Break", "label": "Fertiliser chemistry",
+         "collapsible": 1, "insert_after": "description"},
+        {"fieldname": "custom_fertiliser_compounds", "fieldtype": "Table", "label": "Compounds",
+         "options": "Fertilizer Product Compound", "insert_after": "custom_fertiliser_chemistry",
+         "description": "For an item used as fertiliser: what it is made of, by weight. Crop Nutrition's mix lab uses it to work out the ions a tank releases."},
+    ]}, ignore_validate=True)

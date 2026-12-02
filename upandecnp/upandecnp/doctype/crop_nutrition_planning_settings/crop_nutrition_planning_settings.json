@@ -20,7 +20,9 @@
   "labour_round_week",
   "labour_follow_production",
   "labour_person_days",
-  "labour_norms"
+  "labour_norms",
+  "chemistry_section",
+  "lookup_pubchem"
  ],
  "fields": [
   {
@@ -130,13 +132,25 @@
    "label": "Labour norms",
    "options": "Crop Nutrition Labour Norm",
    "description": "Only activities with a norm are counted as labour."
+  },
+  {
+   "fieldname": "chemistry_section",
+   "fieldtype": "Section Break",
+   "label": "Chemistry"
+  },
+  {
+   "default": "1",
+   "fieldname": "lookup_pubchem",
+   "fieldtype": "Check",
+   "label": "Look up structures on PubChem",
+   "description": "On: a compound's formula, mass and 3D structure can be fetched from PubChem's public service (only the compound's name or CID is sent) and are kept in the record. Off: compounds are entered by hand."
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-02 10:00:00.000000",
+ "modified": "2026-12-02 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "UpandeCNP",
  "name": "Crop Nutrition Planning Settings",

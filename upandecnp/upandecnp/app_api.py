@@ -78,9 +78,9 @@ def get_overview(farm=None, season=None):
 
 SETTING_FIELDS = ("upcoming_alert_days", "variance_threshold_pct", "require_programme_approval", "scope_farm",
 	"season_start_month", "labour_to_work_management", "labour_horizon_weeks", "labour_monthly_rounds", "labour_round_week",
-	"labour_follow_production", "labour_person_days")
+	"labour_follow_production", "labour_person_days", "lookup_pubchem")
 INT_FIELDS = ("upcoming_alert_days", "require_programme_approval", "labour_to_work_management", "labour_horizon_weeks",
-	"labour_round_week", "labour_follow_production")
+	"labour_round_week", "labour_follow_production", "lookup_pubchem")
 NEW_LABOUR_FIELDS = ("labour_monthly_rounds", "labour_round_week", "labour_follow_production", "labour_person_days")
 NORM_FIELDS = ("activity", "application_method", "basis", "man_days_per_unit", "uom", "wm_activity")
 

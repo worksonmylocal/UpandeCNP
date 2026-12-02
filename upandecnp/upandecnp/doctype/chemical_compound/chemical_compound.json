@@ -1,0 +1,194 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "field:compound_name",
+ "creation": "2026-12-02 09:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "section_main",
+  "compound_name",
+  "kind",
+  "display_formula",
+  "charge",
+  "column_break_main",
+  "pubchem_cid",
+  "formula",
+  "molar_mass",
+  "iupac_name",
+  "section_structure",
+  "smiles",
+  "structure_dim",
+  "structure_fetched_on",
+  "structure_sdf",
+  "section_ions",
+  "ions",
+  "notes"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_main",
+   "fieldtype": "Section Break"
+  },
+  {
+   "description": "The common name, as PubChem knows it (e.g. calcium nitrate, sulfate, urea).",
+   "fieldname": "compound_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Compound Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "default": "Salt",
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Kind",
+   "options": "Salt\nAcid\nMolecule\nChelate\nIon"
+  },
+  {
+   "description": "How the app writes it, e.g. Ca(NO\u2083)\u2082 or SO\u2084\u00b2\u207b. Left empty, the PubChem formula is shown.",
+   "fieldname": "display_formula",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Shown as"
+  },
+  {
+   "default": "0",
+   "depends_on": "eval:doc.kind=='Ion'",
+   "description": "For an ion: its charge, e.g. 2 for Ca\u00b2\u207a, -2 for SO\u2084\u00b2\u207b.",
+   "fieldname": "charge",
+   "fieldtype": "Int",
+   "label": "Charge"
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Fill this (or the name) and use Look up on PubChem to bring in the formula, mass and structure.",
+   "fieldname": "pubchem_cid",
+   "fieldtype": "Int",
+   "label": "PubChem CID"
+  },
+  {
+   "fieldname": "formula",
+   "fieldtype": "Data",
+   "label": "Formula"
+  },
+  {
+   "fieldname": "molar_mass",
+   "fieldtype": "Float",
+   "label": "Molar mass (g/mol)",
+   "precision": "3"
+  },
+  {
+   "fieldname": "iupac_name",
+   "fieldtype": "Data",
+   "label": "IUPAC name",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_structure",
+   "fieldtype": "Section Break",
+   "label": "Structure"
+  },
+  {
+   "fieldname": "smiles",
+   "fieldtype": "Small Text",
+   "label": "SMILES"
+  },
+  {
+   "description": "3D when PubChem has a 3D conformer; salts and single ions usually only have 2D.",
+   "fieldname": "structure_dim",
+   "fieldtype": "Select",
+   "label": "Structure",
+   "options": "\n3D\n2D",
+   "read_only": 1
+  },
+  {
+   "fieldname": "structure_fetched_on",
+   "fieldtype": "Datetime",
+   "label": "Fetched on",
+   "read_only": 1
+  },
+  {
+   "description": "Cached from PubChem so the app never calls it from the browser.",
+   "fieldname": "structure_sdf",
+   "fieldtype": "Long Text",
+   "label": "Structure (SDF)"
+  },
+  {
+   "fieldname": "section_ions",
+   "fieldtype": "Section Break",
+   "label": "In water"
+  },
+  {
+   "description": "What one formula unit dissociates into in water. Used by the mix lab to work out ion concentrations and clashes.",
+   "fieldname": "ions",
+   "fieldtype": "Table",
+   "label": "Ions released",
+   "options": "Chemical Compound Ion"
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Text",
+   "label": "Notes"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-02 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "UpandeCNP",
+ "name": "Chemical Compound",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "CNP Agronomist",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Field Worker"
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "General Manager",
+   "share": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "display_formula,formula,pubchem_cid",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "compound_name"
+}

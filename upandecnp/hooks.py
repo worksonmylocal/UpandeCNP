@@ -20,7 +20,7 @@ production_record_doctypes = [
     "Fertilizer Programme", "Block Fertilizer Plan", "Fertilizer Application", "Fertilizer Store Request",
     "Correction Request", "Fertilizer Budget", "Leaf Analysis", "Leaf Analysis Norm", "Nutrition Calendar",
     "Nutrition Profile", "Fertilizer Product", "Crop Nutrition Planning Settings", "Fertigation Programme",
-    "Crop Nutrition Labour Need",
+    "Crop Nutrition Labour Need", "Chemical Compound", "Compound Compatibility Rule",
 ]
 
 _NAV = dict(group="Crop Nutrition", section_flag="uses_crop_nutrition")
@@ -259,6 +259,8 @@ after_migrate = [
     # the Material Request / Employee fields CNP writes, for sites that installed it before they were added
     "upandecnp.upandecnp.install.create_material_request_custom_field",
     "upandecnp.upandecnp.install.create_employee_custom_fields",
+    # an Item used as fertiliser can list its compounds, like a Fertilizer Product
+    "upandecnp.upandecnp.install.create_item_compound_field",
     # The approval chain has one transition per farm, so it is rebuilt rather
     # than frozen into a fixture - a farm added later gets its manager step
     # without a release.

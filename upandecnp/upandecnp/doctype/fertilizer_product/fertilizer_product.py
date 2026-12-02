@@ -1,4 +1,5 @@
 import frappe
+from frappe.utils import flt
 from frappe.model.document import Document
 
 
@@ -6,6 +7,9 @@ class FertilizerProduct(Document):
 	def validate(self):
 		if not self.terms():
 			frappe.throw("Give at least one search term, otherwise no Items can ever match this product.")
+		total = sum(flt(r.percent) for r in self.get("compounds") or [])
+		if total > 100.5:
+			frappe.throw(f"The compounds add up to {total:g}% of the product; they cannot be more than 100%.")
 
 
 	def terms(self):
