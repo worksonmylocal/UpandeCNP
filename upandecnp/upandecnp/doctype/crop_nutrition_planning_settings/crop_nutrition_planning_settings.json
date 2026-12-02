@@ -16,6 +16,10 @@
   "labour_section",
   "labour_to_work_management",
   "labour_horizon_weeks",
+  "labour_monthly_rounds",
+  "labour_round_week",
+  "labour_follow_production",
+  "labour_person_days",
   "labour_norms"
  ],
  "fields": [
@@ -88,6 +92,37 @@
    "fieldname": "labour_horizon_weeks",
    "fieldtype": "Int",
    "label": "Plan fertigation labour this many weeks ahead"
+  },
+  {
+   "default": "One week",
+   "fieldname": "labour_monthly_rounds",
+   "fieldtype": "Select",
+   "label": "Monthly rounds in Work Management",
+   "options": "One week\nWhole month",
+   "description": "A fertiliser plan names a month. One week: Work Management plans it over one Monday-to-Sunday week of that month (the week below). Whole month: over the whole month."
+  },
+  {
+   "default": "1",
+   "depends_on": "eval:doc.labour_monthly_rounds!='Whole month'",
+   "fieldname": "labour_round_week",
+   "fieldtype": "Int",
+   "label": "Week of the month",
+   "description": "1 to 4: the Nth week whose Monday falls in the month. If that week has passed but the month has not, the current week is used."
+  },
+  {
+   "default": "1",
+   "fieldname": "labour_follow_production",
+   "fieldtype": "Check",
+   "label": "Follow production's labour mode",
+   "description": "On: labour goes to Work Management only when production's Labour mode (Production Settings) sends production's own labour there; otherwise the needs are kept here with a note. Off: the switch above alone decides."
+  },
+  {
+   "default": "Round up to whole days",
+   "fieldname": "labour_person_days",
+   "fieldtype": "Select",
+   "label": "Planned person-days",
+   "options": "Round up to whole days\nRound to nearest\nKeep decimals",
+   "description": "How the person-days of each need (quantity / daily target) are shown here and set on its Work Management planner."
   },
   {
    "fieldname": "labour_norms",

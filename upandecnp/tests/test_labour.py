@@ -8,10 +8,11 @@ installed. WM commits in places (adding crew), so its fixtures are committed and
 """
 
 import unittest
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, get_first_day, get_last_day, getdate, today
+from frappe.utils import add_days, flt, get_first_day, get_last_day, getdate, today
 
 from upandecnp.upandecnp import labour
 
@@ -51,12 +52,13 @@ def _settings_snapshot():
 	doc = frappe.get_single(labour.SETTINGS)
 	meta = frappe.get_meta(labour.SETTINGS)
 
-	def value(f):
-		v = doc.get(f)
-		return meta.get_field(f).default if v is None else v
+	stored = dict(frappe.db.sql("select field, value from tabSingles where doctype = %s", labour.SETTINGS))
 
-	return {"labour_to_work_management": value("labour_to_work_management"),
-		"labour_horizon_weeks": value("labour_horizon_weeks"),
+	def value(f):  # a single's never-saved Check reads 0, so ask what is stored
+		return stored[f] if stored.get(f) not in (None, "") else meta.get_field(f).default
+
+	return {**{f: value(f) for f in ("labour_to_work_management", "labour_horizon_weeks", "labour_monthly_rounds",
+			"labour_round_week", "labour_follow_production", "labour_person_days")},
 		"labour_norms": [{k: r.get(k) for k in ("activity", "application_method", "basis", "man_days_per_unit", "uom",
 			"wm_activity")} for r in doc.get("labour_norms") or []]}
 
@@ -74,6 +76,12 @@ def _block_fixtures(tag, company, warehouse=None, area=2):
 	unit = _make("Production Unit", unit_name=f"CNPL-{tag}", crop=crop.name, farm=farm.name, unit_type="Orchard Block",
 		company=company, area_ha=area, **({"warehouse": wh.name} if wh else {}))
 	return farm, crop, wh, unit
+
+
+def _production_mode(mode):
+	"""Production's Labour mode for this test only (not committed: the test's rollback puts it back)."""
+	frappe.db.set_single_value("Production Settings", "labour_mode", mode)
+	frappe.clear_document_cache("Production Settings", "Production Settings")
 
 
 def _plan(unit, kg=100):
@@ -145,6 +153,73 @@ class TestLabourRules(unittest.TestCase):
 		self.assertEqual((out[0]["work_qty"], out[0]["man_days"], len(out[0]["sources"])), (5, 3, 2))
 
 
+class TestLabourOptions(unittest.TestCase):
+	"""The three labour options' rules, pure."""
+
+	def test_monthly_round_dates(self):
+		dec = getdate("2026-12-15")  # December 2026 starts on a Tuesday: its first Monday is the 7th
+		self.assertEqual(labour.round_dates(dec, labour.WHOLE_MONTH, 1, on="2026-11-20"),
+			(getdate("2026-12-01"), getdate("2026-12-31")))
+		self.assertEqual(labour.round_dates(dec, labour.ONE_WEEK, 1, on="2026-11-20"),
+			(getdate("2026-12-07"), getdate("2026-12-13")))
+		self.assertEqual(labour.round_dates(dec, labour.ONE_WEEK, 2, on="2026-11-20"),
+			(getdate("2026-12-14"), getdate("2026-12-20")))
+		self.assertEqual(labour.round_dates(dec, labour.ONE_WEEK, 4, on="2026-11-20"),  # may run into January
+			(getdate("2026-12-28"), getdate("2027-01-03")))
+		self.assertEqual(labour.round_dates("2026-06-10", labour.ONE_WEEK, 1, on="2026-05-01"),  # starts on a Monday
+			(getdate("2026-06-01"), getdate("2026-06-07")))
+		# the week is on: kept
+		self.assertEqual(labour.round_dates(dec, labour.ONE_WEEK, 1, on="2026-12-13"),
+			(getdate("2026-12-07"), getdate("2026-12-13")))
+		# the week has passed but the month has not: this week instead
+		self.assertEqual(labour.round_dates(dec, labour.ONE_WEEK, 1, on="2026-12-16"),
+			(getdate("2026-12-14"), getdate("2026-12-20")))
+		self.assertEqual(labour.round_dates(dec, labour.ONE_WEEK, 2, on="2026-12-31"),
+			(getdate("2026-12-28"), getdate("2027-01-03")))
+		# the month is over too: the week it was
+		self.assertEqual(labour.round_dates(dec, labour.ONE_WEEK, 1, on="2027-01-05"),
+			(getdate("2026-12-07"), getdate("2026-12-13")))
+		# out of range reads as the nearest allowed week
+		self.assertEqual(labour.round_dates(dec, labour.ONE_WEEK, 9, on="2026-11-20")[0], getdate("2026-12-28"))
+
+	def test_person_days_rounding(self):
+		cases = {1.25: (2, 1, 1.25), 1.5: (2, 2, 1.5), 2.0: (2, 2, 2), 0.1 * 3: (1, 0, 0.3), 2.499: (3, 2, 2.5)}
+		for x, (up, nearest, kept) in cases.items():
+			self.assertEqual(labour.round_days(x, labour.ROUND_UP), up, x)
+			self.assertEqual(labour.round_days(x, labour.ROUND_NEAREST), nearest, x)
+			self.assertEqual(labour.round_days(x, labour.KEEP_DECIMALS), kept, x)
+
+	def test_keep_decimals_needs_a_decimal_planner_field(self):
+		with patch.object(labour, "decimals_note", return_value="whole numbers only"):
+			self.assertEqual(labour.effective_rounding(frappe._dict(person_days=labour.KEEP_DECIMALS)), labour.ROUND_UP)
+		with patch.object(labour, "decimals_note", return_value=None):
+			self.assertEqual(labour.effective_rounding(frappe._dict(person_days=labour.KEEP_DECIMALS)),
+				labour.KEEP_DECIMALS)
+		self.assertEqual(labour.effective_rounding(frappe._dict(person_days=labour.ROUND_NEAREST)), labour.ROUND_NEAREST)
+		if WM:  # this bench's Work Management planner holds decimals
+			self.assertIsNone(labour.decimals_note())
+
+	def test_production_mode_gates_sending(self):
+		conf = frappe._dict(enabled=1, follow_production=1)
+		with patch.object(labour, "wm_installed", return_value=True):
+			with patch.object(labour, "production_sends", return_value=False), \
+					patch.object(labour, "production_mode", return_value="Built-in only"):
+				self.assertFalse(labour.wm_active(conf))
+				self.assertEqual(labour.gate_note(conf), "Production's labour mode is Built-in only: not sent")
+				self.assertTrue(labour.wm_active(frappe._dict(conf, follow_production=0)))  # not followed: CNP decides
+				self.assertIsNone(labour.gate_note(frappe._dict(conf, follow_production=0)))
+				self.assertFalse(labour.wm_active(frappe._dict(conf, enabled=0, follow_production=0)))
+				self.assertIsNone(labour.gate_note(frappe._dict(conf, enabled=0)))  # CNP's own switch is off anyway
+			with patch.object(labour, "production_sends", return_value=True), \
+					patch.object(labour, "production_mode", return_value="Automatic"):
+				self.assertTrue(labour.wm_active(conf))
+				self.assertIsNone(labour.gate_note(conf))
+				self.assertFalse(labour.wm_active(frappe._dict(conf, enabled=0)))
+		with patch.object(labour, "wm_installed", return_value=False):
+			self.assertFalse(labour.wm_active(frappe._dict(conf, follow_production=0)))
+			self.assertIsNone(labour.gate_note(conf))
+
+
 class TestLabourNeeds(IntegrationTestCase):
 	"""Crop nutrition alone: the needs are worked out and kept, and re-syncing changes nothing."""
 
@@ -158,7 +233,8 @@ class TestLabourNeeds(IntegrationTestCase):
 		_make("Fertigation Programme", section=self.crop.name, is_active=1, rows=[
 			{"cycle": "First cycle", "week_from": 1, "week_to": 2, "ec": 1.2, "base_feeding": "CAN"},
 			{"cycle": "First cycle", "week_from": 3, "week_to": 8, "ec": 1.6, "base_feeding": "CAN", "foliar": "Zn"}])
-		_settings(labour_to_work_management=0, labour_horizon_weeks=2, labour_norms=[
+		_settings(labour_to_work_management=0, labour_horizon_weeks=2, labour_monthly_rounds=labour.WHOLE_MONTH,
+			labour_round_week=1, labour_follow_production=1, labour_person_days=labour.KEEP_DECIMALS, labour_norms=[
 			{"activity": labour.FERTILISER, "basis": "Area (ha)", "man_days_per_unit": 0.5},
 			{"activity": labour.FERTIGATION, "basis": "Applications", "man_days_per_unit": 0.25},
 			{"activity": labour.FOLIAR, "basis": "Area (ha)", "man_days_per_unit": 0.2}])
@@ -166,6 +242,7 @@ class TestLabourNeeds(IntegrationTestCase):
 	def tearDown(self):
 		frappe.db.rollback()
 		frappe.clear_document_cache(labour.SETTINGS, labour.SETTINGS)
+		frappe.clear_document_cache("Production Settings", "Production Settings")
 
 	def _needs(self):
 		return {r.need_key: r for r in frappe.get_all(labour.NEED, filters={"block": self.unit.name},
@@ -203,6 +280,95 @@ class TestLabourNeeds(IntegrationTestCase):
 		plan.cancel()
 		self.assertEqual(self._needs()[month_key].quantity, 0)
 
+	def _month_key(self):
+		return f"{self.farm.name}|{self.unit.name}|{labour.FERTILISER}|{getdate(today()).strftime('%Y-%m')}"
+
+	def test_monthly_round_dates_the_need_and_a_resync_moves_it(self):
+		month = get_first_day(today())
+		_settings(labour_monthly_rounds=labour.ONE_WEEK, labour_round_week=2)
+		_plan(self.unit)
+		need = self._needs()[self._month_key()]
+		doc = frappe.get_doc(labour.NEED, need.name)
+		self.assertEqual((getdate(doc.from_date), getdate(doc.to_date)),
+			labour.round_dates(month, labour.ONE_WEEK, 2))
+		self.assertEqual((doc.from_date.weekday(), (getdate(doc.to_date) - getdate(doc.from_date)).days), (0, 6))
+
+		# another week, then the whole month: the same record, new dates
+		for how, week in ((labour.ONE_WEEK, 4), (labour.WHOLE_MONTH, 1)):
+			_settings(labour_monthly_rounds=how, labour_round_week=week)
+			labour.sync(month, get_last_day(today()), block=self.unit.name)
+			doc = frappe.get_doc(labour.NEED, need.name)
+			self.assertEqual((getdate(doc.from_date), getdate(doc.to_date)), labour.round_dates(month, how, week))
+		self.assertEqual((getdate(doc.from_date), getdate(doc.to_date)), (getdate(month), getdate(get_last_day(today()))))
+		self.assertEqual(frappe.db.count(labour.NEED, {"block": self.unit.name, "activity": labour.FERTILISER}), 1)
+
+		# the round's week has passed but the month has not: this week
+		late = add_days(get_last_day(today()), -1)
+		with patch.object(labour, "today", return_value=str(late)):
+			_settings(labour_monthly_rounds=labour.ONE_WEEK, labour_round_week=1)
+			labour.sync(month, get_last_day(today()), block=self.unit.name)
+		doc = frappe.get_doc(labour.NEED, need.name)
+		first = labour.round_dates(month, labour.ONE_WEEK, 1, on=month)
+		expected = labour.week_bounds(late) if first[1] < getdate(late) else first
+		self.assertEqual((getdate(doc.from_date), getdate(doc.to_date)), expected)
+
+	def test_production_labour_mode_decides_when_followed(self):
+		if not WM:
+			self.skipTest("Work Management is not installed")
+		monday = labour.week_bounds(today())[0]
+		_settings(labour_to_work_management=1, labour_follow_production=1)
+		_production_mode("Built-in only")
+		_plan(self.unit)
+		out = labour.sync(today(), add_days(monday, 13), block=self.unit.name)
+		self.assertEqual((out["sent"], out["gated"]), (0, "Production's labour mode is Built-in only: not sent"))
+		notes = {r.wm_note for r in frappe.get_all(labour.NEED, filters={"block": self.unit.name, "quantity": (">", 0)},
+			fields=["wm_note", "wm_planner"]) if not r.wm_planner}
+		self.assertEqual(notes, {"Production's labour mode is Built-in only: not sent"})
+		s = labour.summary(self.farm.name, today(), add_days(monday, 13))
+		self.assertFalse(s["wm_active"])
+		self.assertFalse(s["rule"]["sends"])
+		self.assertEqual(s["rule"]["production_mode"], "Built-in only")
+		self.assertIn("Following production's labour mode (Built-in only)", s["rule"]["text"])
+
+		# not followed: CNP's switch alone decides, so it is sent (here WM refuses: the farm has no WM project)
+		_settings(labour_follow_production=0)
+		out = labour.sync(today(), add_days(monday, 13), block=self.unit.name)
+		self.assertNotIn("gated", out)
+		need = frappe.get_doc(labour.NEED, {"need_key": self._month_key()})
+		self.assertTrue(need.wm_note.startswith(labour.TAG), need.wm_note)
+		self.assertIn("no project", need.wm_note)
+		self.assertTrue(labour.summary(self.farm.name, today(), add_days(monday, 13))["rule"]["sends"])
+
+		# followed, and production sends its labour to WM: so does crop nutrition
+		_settings(labour_follow_production=1)
+		_production_mode("Automatic")
+		out = labour.sync(today(), add_days(monday, 13), block=self.unit.name)
+		self.assertNotIn("gated", out)
+		self.assertTrue(frappe.get_doc(labour.NEED, {"need_key": self._month_key()}).wm_note.startswith(labour.TAG))
+		self.assertIn("(Automatic): the needs go to Work Management", labour.rule()["text"])
+
+		# CNP's own switch off: nothing sent, and the earlier "not sent" notes are cleared
+		_production_mode("Built-in only")
+		labour.sync(today(), add_days(monday, 13), block=self.unit.name)
+		_settings(labour_to_work_management=0)
+		labour.sync(today(), add_days(monday, 13), block=self.unit.name)
+		left = [r.need_key for r in frappe.get_all(labour.NEED, filters={"block": self.unit.name,  # in the window synced
+			"from_date": ("<=", add_days(monday, 13))}, fields=["need_key", "wm_note"])
+			if (r.wm_note or "").startswith(labour.GATE_NOTE)]
+		self.assertEqual(left, [])
+
+	def test_person_days_shown_as_set(self):
+		_settings(labour_norms=[{"activity": labour.FERTILISER, "basis": "Area (ha)", "man_days_per_unit": 0.7}])
+		_plan(self.unit)  # 2 ha at 0.7 = 1.4 man-days
+		month = get_first_day(today())
+		for how, want in ((labour.ROUND_UP, 2), (labour.ROUND_NEAREST, 1), (labour.KEEP_DECIMALS, 1.4)):
+			_settings(labour_person_days=how)
+			s = labour.summary(self.farm.name, month, get_last_day(today()))
+			row = next(r for r in s["rows"] if r.activity == labour.FERTILISER)
+			self.assertEqual((row.man_days, row.man_days_exact), (want, 1.4), how)
+			self.assertEqual(s["by_activity"][0]["man_days"], want)
+		self.assertEqual(frappe.db.get_value(labour.NEED, {"need_key": self._month_key()}, "man_days"), 1.4)  # kept exact
+
 	def test_no_norm_no_labour(self):
 		_settings(labour_norms=[])
 		_plan(self.unit)
@@ -229,13 +395,22 @@ class TestLabourIntoWorkManagement(IntegrationTestCase):
 			_make("Employment Type", employee_type_name="Task Worker")
 		tag = cls.tag = frappe.generate_hash(length=4).upper()
 		cls.subject = f"CNPL Fertiliser {tag}"
-		_settings(labour_to_work_management=1, labour_norms=[{"activity": labour.FERTILISER, "basis": "Area (ha)",
-			"man_days_per_unit": 0.5, "uom": "Hectare", "wm_activity": cls.subject}])
+		from upande_production.production.tests.labour_mode import current_labour_mode, restore_labour_mode, \
+			set_labour_mode
+
+		cls.addClassCleanup(restore_labour_mode, current_labour_mode())
+		set_labour_mode("Automatic")  # production sends its labour to WM, so crop nutrition (following it) does too
+		_settings(labour_to_work_management=1, labour_follow_production=1, labour_monthly_rounds=labour.WHOLE_MONTH,
+			labour_round_week=1, labour_person_days=labour.ROUND_UP, labour_norms=[{"activity": labour.FERTILISER,
+			"basis": "Area (ha)", "man_days_per_unit": 0.5, "uom": "Hectare", "wm_activity": cls.subject}])
 		cls.farm, cls.crop, cls.wh, cls.unit = _block_fixtures(tag, cls.company, warehouse=True, area=2)
 		cls.project = _make("Project", project_name=f"CNPL Project {tag}", company=cls.company)
 		cls.wm_farm_row = _make("WM Farm", parent="Work Management Settings", parenttype="Work Management Settings",
 			parentfield="farms", farm=cls.farm.name, project=cls.project.name, idx=999)
 		frappe.clear_document_cache("Work Management Settings", "Work Management Settings")
+		cls.wh2 = _make("Warehouse", warehouse_name=f"CNPL Block {tag} 2", company=cls.company, custom_farm=cls.farm.name)
+		cls.unit2 = _make("Production Unit", unit_name=f"CNPL-{tag}-2", crop=cls.crop.name, farm=cls.farm.name,
+			unit_type="Orchard Block", company=cls.company, area_ha=2, warehouse=cls.wh2.name)
 		cls.emps = [_make("Employee", first_name=f"CNPL{tag}{i}", gender="Male", date_of_birth="1990-01-01",
 			date_of_joining="2020-01-01", company=cls.company, employment_type="Task Worker",
 			custom_farm=cls.farm.name) for i in range(1)]
@@ -263,14 +438,15 @@ class TestLabourIntoWorkManagement(IntegrationTestCase):
 		assigners = frappe.get_all(b.ASSIGNER, filters={"planner_request": ("in", planners or [""])}, pluck="name")
 		actuals = frappe.get_all(b.ACTUALS, filters={"assignment": ("in", assigners or [""])}, pluck="name")
 		frappe.db.delete(labour.NEED, {"farm": cls.farm.name})
-		_drop(labour.PLAN, frappe.get_all(labour.PLAN, filters={"block": cls.unit.name}, pluck="name"))
+		_drop(labour.PLAN, frappe.get_all(labour.PLAN, filters={"block": ("in", [cls.unit.name, cls.unit2.name])},
+			pluck="name"))
 		for dt, names in ((b.ACTUALS, actuals), (b.ASSIGNER, assigners), (b.PLANNER, planners),
 				("Work Management Master Plan", [cls.mp.name])):
 			_drop(dt, names)
 		_drop("Task", frappe.get_all("Task", filters={"project": cls.project.name}, pluck="name"))
 		frappe.db.delete("WM Farm", {"name": cls.wm_farm_row.name})
 		frappe.clear_document_cache("Work Management Settings", "Work Management Settings")
-		for doc in (cls.unit, cls.crop, *cls.emps, cls.wh, cls.project, cls.farm):
+		for doc in (cls.unit, cls.unit2, cls.crop, *cls.emps, cls.wh, cls.wh2, cls.project, cls.farm):
 			frappe.delete_doc(doc.doctype, doc.name, force=True, ignore_permissions=True)
 		for cc in frappe.get_all("Cost Center", filters={"cost_center_name": ("like", f"%{cls.tag}%")},
 				pluck="name", order_by="lft desc"):
@@ -278,8 +454,8 @@ class TestLabourIntoWorkManagement(IntegrationTestCase):
 		frappe.db.commit()
 		super().tearDownClass()
 
-	def _need(self):
-		return frappe.get_doc(labour.NEED, {"farm": self.farm.name, "activity": labour.FERTILISER})
+	def _need(self, unit=None):
+		return frappe.get_doc(labour.NEED, {"block": (unit or self.unit).name, "activity": labour.FERTILISER})
 
 	def _approve_actuals(self, name):
 		for _i in range(4):
@@ -306,17 +482,17 @@ class TestLabourIntoWorkManagement(IntegrationTestCase):
 
 		# re-sending changes nothing; a bigger block edits the same planner
 		labour.send_to_work_management(self.farm.name, today(), get_last_day(today()))
-		self.assertEqual(frappe.db.count(self.b.PLANNER, {"farm": self.farm.name}), 1)
+		self.assertEqual(frappe.db.count(self.b.PLANNER, {"block_section": self.wh.name}), 1)
 		frappe.db.set_value("Production Unit", self.unit.name, "area_ha", 3)
 		labour.sync(get_first_day(today()), get_last_day(today()), block=self.unit.name)
 		frappe.db.commit()
 		self.assertEqual(self._need().wm_planner, p.name)
 		self.assertEqual(frappe.db.get_value(self.b.PLANNER, p.name, "quantity"), 3)
-		self.assertEqual(frappe.db.count(self.b.PLANNER, {"farm": self.farm.name}), 1)
+		self.assertEqual(frappe.db.count(self.b.PLANNER, {"block_section": self.wh.name}), 1)
 
 		# the master plan sees what crop nutrition will need on the farm, in its own line shape
 		demand = labour.wm_labour_demand(self.farm.name, get_first_day(today()), get_last_day(today()))
-		self.assertEqual([(r["task"], r["work_qty"], r["man_days"]) for r in demand], [(self.task, 3, 1.5)])
+		self.assertEqual([(r["task"], r["work_qty"], r["man_days"]) for r in demand], [(self.task, 3, 2)])  # 1.5 rounded up
 		from work_management.labour_sources import collect
 
 		line = next(r for r in collect(self.farm.name, get_first_day(today()), get_last_day(today()))
@@ -353,3 +529,58 @@ class TestLabourIntoWorkManagement(IntegrationTestCase):
 		need = self._need()
 		self.assertEqual((need.quantity, need.wm_planner), (0, p.name))
 		self.assertIn("no longer needed", need.wm_note)
+
+	def test_weekly_round_moves_its_planner_and_person_days_follow_the_setting(self):
+		month = get_first_day(today())
+		end = get_last_day(today())
+
+		def planner_dates(p):
+			return getdate(frappe.db.get_value(self.b.PLANNER, p, "from_date")), \
+				getdate(frappe.db.get_value(self.b.PLANNER, p, "to_date"))
+
+		def expected(week):
+			start, stop = labour.round_dates(month, labour.ONE_WEEK, week)
+			return max(start, getdate(today())), stop
+
+		try:
+			_settings(labour_monthly_rounds=labour.ONE_WEEK, labour_round_week=1)
+			_plan(self.unit2)
+			frappe.db.commit()
+			p = self._need(self.unit2).wm_planner
+			self.assertTrue(p, self._need(self.unit2).wm_note)
+			self.assertEqual(planner_dates(p), expected(1))
+
+			# another week: the same planner, moved (WM still treats it as a request)
+			_settings(labour_round_week=4)
+			labour.sync(month, end, block=self.unit2.name)
+			frappe.db.commit()
+			self.assertEqual(self._need(self.unit2).wm_planner, p)
+			self.assertEqual(planner_dates(p), expected(4))
+			self.assertEqual(frappe.db.count(self.b.PLANNER, {"block_section": self.wh2.name}), 1)
+
+			# 2.5 ha at WM's 2 ha a day is 1.25 person-days: set on the planner as the setting says
+			frappe.db.set_value("Production Unit", self.unit2.name, "area_ha", 2.5)
+			for how, want in ((labour.ROUND_UP, 2), (labour.ROUND_NEAREST, 1), (labour.KEEP_DECIMALS, 1.25)):
+				_settings(labour_person_days=how)
+				labour.sync(month, end, block=self.unit2.name)
+				frappe.db.commit()
+				self.assertEqual(flt(frappe.db.get_value(self.b.PLANNER, p, "person_days")), want, how)
+				self.assertEqual(frappe.db.get_value(self.b.PLANNER, p, "quantity"), 2.5)
+			s = labour.summary(self.farm.name, month, add_days(end, 7))
+			row = next(r for r in s["rows"] if r.block == self.unit2.name)
+			self.assertEqual((row.man_days, row.planned_person_days), (1.25, 1.25))
+
+			# approved: WM's dates are its own now, and a week change leaves it be, without a note
+			out = self.b.call("planner", "approve", name=p)
+			self.assertFalse(out.get("error"), out)
+			_settings(labour_round_week=1, labour_person_days=labour.ROUND_UP)
+			labour.sync(month, end, block=self.unit2.name)
+			frappe.db.commit()
+			self.assertEqual(planner_dates(p), expected(4))
+			self.assertEqual(flt(frappe.db.get_value(self.b.PLANNER, p, "person_days")), 1.25)
+			need = self._need(self.unit2)
+			self.assertEqual((need.wm_planner, need.wm_note), (p, None))
+		finally:
+			_settings(labour_monthly_rounds=labour.WHOLE_MONTH, labour_round_week=1,
+				labour_person_days=labour.ROUND_UP)
+			frappe.db.commit()

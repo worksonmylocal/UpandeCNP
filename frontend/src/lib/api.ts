@@ -72,12 +72,22 @@ export interface Settings {
   scope_farm: string | null;
   labour_to_work_management: 0 | 1;
   labour_horizon_weeks: number | null;
+  labour_monthly_rounds: string | null;
+  labour_round_week: number | null;
+  labour_follow_production: 0 | 1;
+  labour_person_days: string | null;
   farms: FarmRow[];
   programme_approvers: ApproverRow[];
   labour_norms: LabourNorm[];
   /** the Select fields' choices, as the doctypes have them */
-  choices: { season_start_month: string[]; activity: string[]; application_method: string[]; basis: string[] };
+  choices: {
+    season_start_month: string[]; labour_monthly_rounds: string[]; labour_person_days: string[];
+    activity: string[]; application_method: string[]; basis: string[];
+  };
   wm_installed: boolean;
+  /** why "Keep decimals" cannot be chosen (Work Management keeps whole person-days), else null */
+  keep_decimals_note: string | null;
+  production_labour_mode: string | null;
   can_manage: boolean;
 }
 export const getSettings = () => rpc<Settings>("get_settings");
@@ -305,6 +315,8 @@ export interface LabourFigures {
 }
 export interface LabourRow extends LabourFigures {
   name: string;
+  /** the norm's man-days before the "Planned person-days" rounding */
+  man_days_exact: number;
   farm: string | null;
   block: string | null;
   section: string | null;
@@ -327,12 +339,17 @@ export interface Labour {
   window: [string, string];
   wm_installed: boolean;
   wm_active: boolean;
+  /** the rule in force: whether production's labour mode is followed, and what that means now */
+  rule: {
+    follow_production: boolean; production_mode: string | null; enabled: boolean; sends: boolean; text: string;
+    monthly_rounds: string; round_week: number | null; person_days: string;
+  };
   has_norms: boolean;
   totals: LabourFigures;
   by_activity: (LabourFigures & { activity: string })[];
   by_period: (LabourFigures & { period: string })[];
   rows: LabourRow[];
-  result?: { window: [string, string]; needs: number; man_days: number; dropped: number; sent: number; notes: string[] };
+  result?: { window: [string, string]; needs: number; man_days: number; dropped: number; sent: number; notes: string[]; gated?: string };
 }
 export const getLabour = (farm?: string | null, from_date?: string | null, to_date?: string | null) =>
   rpc<Labour>("get_labour", { farm, from_date, to_date });

@@ -139,6 +139,37 @@ export function Settings() {
                 )}
                 <label className="grid gap-1 text-[12.5px]">Plan labour this many weeks ahead
                   <Input type="number" min="1" className="h-8 w-28" value={data.labour_horizon_weeks ?? ""} onChange={(e) => set({ labour_horizon_weeks: e.target.value === "" ? null : Number(e.target.value) })} /></label>
+                {data.wm_installed && (
+                  <label className="grid gap-1 text-[12.5px]">
+                    <span className="flex items-center gap-2"><Switch checked={!!data.labour_follow_production} onCheckedChange={(v) => set({ labour_follow_production: v ? 1 : 0 })} /> Follow production's labour mode</span>
+                    <span className="text-[11.5px] text-[var(--sd-muted)]">
+                      On: labour goes to Work Management only while production sends its own labour there (Labour mode
+                      {data.production_labour_mode ? ` is now ${data.production_labour_mode}` : ""}); otherwise the needs are kept here with a note. Off: the switch above alone decides.
+                    </span>
+                  </label>
+                )}
+                <div className="grid gap-1 text-[12.5px]">
+                  <span>Monthly rounds{data.wm_installed ? " in Work Management" : ""}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <FilterSelect label="Monthly rounds" className="w-40" value={data.labour_monthly_rounds ?? ""} onChange={(v) => set({ labour_monthly_rounds: v || null })} options={data.choices.labour_monthly_rounds} />
+                    {data.labour_monthly_rounds !== "Whole month" && (
+                      <label className="flex items-center gap-2">Week of the month
+                        <Input type="number" min="1" max="4" aria-label="Week of the month" className="h-8 w-20" value={data.labour_round_week ?? ""} onChange={(e) => set({ labour_round_week: e.target.value === "" ? null : Number(e.target.value) })} /></label>
+                    )}
+                  </div>
+                  <span className="text-[11.5px] text-[var(--sd-muted)]">
+                    A fertiliser plan names a month. One week: it is planned over one Monday-to-Sunday week, the Nth (1 to 4) whose Monday is in
+                    that month; once that week has passed, the current week while the month lasts. Whole month: over the month.
+                  </span>
+                </div>
+                <label className="grid gap-1 text-[12.5px]">Planned person-days
+                  <FilterSelect label="Planned person-days" className="w-56" value={data.labour_person_days ?? ""} onChange={(v) => set({ labour_person_days: v || null })}
+                    options={data.choices.labour_person_days.filter((o) => !(data.keep_decimals_note && o === "Keep decimals" && data.labour_person_days !== o))} />
+                  <span className="text-[11.5px] text-[var(--sd-muted)]">
+                    Each need's person-days (quantity / daily target) as shown here{data.wm_installed ? " and set on its Work Management planner" : ""}.
+                    {data.keep_decimals_note ? ` ${data.keep_decimals_note}` : ""}
+                  </span>
+                </label>
               </div>
               {data.labour_norms.length === 0 && <p className="mb-2 text-[13px] text-[var(--sd-muted)]">No norms yet: no labour is counted.</p>}
               {data.labour_norms.length > 0 && (

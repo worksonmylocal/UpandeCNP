@@ -77,8 +77,11 @@ def get_overview(farm=None, season=None):
 # -- settings -------------------------------------------------------------------------------------------
 
 SETTING_FIELDS = ("upcoming_alert_days", "variance_threshold_pct", "require_programme_approval", "scope_farm",
-	"season_start_month", "labour_to_work_management", "labour_horizon_weeks")
-INT_FIELDS = ("upcoming_alert_days", "require_programme_approval", "labour_to_work_management", "labour_horizon_weeks")
+	"season_start_month", "labour_to_work_management", "labour_horizon_weeks", "labour_monthly_rounds", "labour_round_week",
+	"labour_follow_production", "labour_person_days")
+INT_FIELDS = ("upcoming_alert_days", "require_programme_approval", "labour_to_work_management", "labour_horizon_weeks",
+	"labour_round_week", "labour_follow_production")
+NEW_LABOUR_FIELDS = ("labour_monthly_rounds", "labour_round_week", "labour_follow_production", "labour_person_days")
 NORM_FIELDS = ("activity", "application_method", "basis", "man_days_per_unit", "uom", "wm_activity")
 
 
@@ -91,18 +94,27 @@ def _options(doctype, fieldname):
 @frappe.whitelist(methods=["POST"])
 @run
 def get_settings():
+	from upandecnp.upandecnp import labour
+
 	doc = frappe.get_single(SETTINGS)
+	meta = frappe.get_meta(SETTINGS)
 	return {
 		**{f: doc.get(f) for f in SETTING_FIELDS},
+		# a labour option never saved reads as what labour.settings() applies: its field default
+		**{f: (cint(meta.get_field(f).default) if f in INT_FIELDS else meta.get_field(f).default)
+			for f in NEW_LABOUR_FIELDS if doc.get(f) in (None, "")},
 		"farms": [{k: r.get(k) for k in ("farm", "is_active", "farm_manager", "warehouse", "default_profile", "external_farm_code")}
 			for r in doc.get("farms") or []],
 		"programme_approvers": [{"approver": r.approver, "title": r.title} for r in doc.get("programme_approvers") or []],
 		"labour_norms": [{k: r.get(k) for k in NORM_FIELDS} for r in doc.get("labour_norms") or []],
 		"choices": {
-			"season_start_month": _options(SETTINGS, "season_start_month"),
+			**{f: _options(SETTINGS, f) for f in ("season_start_month", "labour_monthly_rounds", "labour_person_days")},
 			**{f: _options("Crop Nutrition Labour Norm", f) for f in ("activity", "application_method", "basis")},
 		},
 		"wm_installed": "work_management" in frappe.get_installed_apps(),
+		# "Keep decimals" needs Work Management's planner to hold decimal person-days; why not, when it cannot
+		"keep_decimals_note": labour.decimals_note(),
+		"production_labour_mode": labour.production_mode(),
 		"can_manage": _can_manage(),
 	}
 
@@ -118,6 +130,8 @@ def save_settings(data):
 	for f in SETTING_FIELDS:
 		if f in data:
 			v = data[f]
+			if f == "labour_round_week" and v in (None, ""):
+				v = 1
 			doc.set(f, cint(v) if f in INT_FIELDS else (flt(v) if f == "variance_threshold_pct" else (v or None)))
 	if "farms" in data:
 		doc.set("farms", [{k: r.get(k) for k in ("farm", "is_active", "farm_manager", "warehouse", "default_profile", "external_farm_code")}

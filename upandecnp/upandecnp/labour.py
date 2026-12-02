@@ -22,9 +22,23 @@ needs flow into WM exactly the way production's work plans do (upande_production
 
 WM refusals (no approved master plan line, farm without a project, ...) become the need's note, never a failed
 plan submit. Nothing here imports work_management at module load.
+
+Three settings shape what is sent (Crop Nutrition Planning Settings, Labour):
+
+    Monthly rounds in Work Management  One week: a plan's month becomes a planner over one Monday-Sunday week, the
+                                       Nth whose Monday is in the month (Week of the month), or this week when that
+                                       one has passed and the month has not. Whole month: the month, from today.
+                                       A re-sync moves a planner WM still treats as a request to the new dates.
+    Follow production's labour mode    On: sent only while production sends its own labour to WM (wm_bridge.active:
+                                       WM installed and Production Settings > Labour mode is "Automatic"); with
+                                       "Built-in only" the needs stay here, noted. Off: CNP's own switch decides.
+    Planned person-days                Round up / to nearest / keep decimals: each need's person-days (quantity /
+                                       daily target) as shown here and as set on its planner. WM works the figure
+                                       out itself on every planner submit, so CNP sets it straight after.
 """
 
 import json
+import math
 
 import frappe
 from frappe import _
@@ -43,6 +57,9 @@ FERTIGATION = "Fertigation"
 FOLIAR = "Foliar spray"
 DRENCH = "Drench / spray"
 ACTIVITIES = (FERTILISER, FERTIGATION, FOLIAR, DRENCH)
+ONE_WEEK, WHOLE_MONTH = "One week", "Whole month"
+ROUND_UP, ROUND_NEAREST, KEEP_DECIMALS = "Round up to whole days", "Round to nearest", "Keep decimals"
+GATE_NOTE = "Production's labour mode is "
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
 	"November", "December"]
 
@@ -53,9 +70,15 @@ MONTHS = ["January", "February", "March", "April", "May", "June", "July", "Augus
 def settings() -> frappe._dict:
 	doc = frappe.get_cached_doc(SETTINGS)
 	enabled = doc.get("labour_to_work_management")
+	follow = doc.get("labour_follow_production")
+	week = doc.get("labour_round_week")
 	return frappe._dict(
 		enabled=1 if enabled is None else cint(enabled),
 		horizon_weeks=cint(doc.get("labour_horizon_weeks")) or 4,
+		monthly_rounds=doc.get("labour_monthly_rounds") or ONE_WEEK,
+		round_week=min(max(cint(week) if week not in (None, "") else 1, 1), 4),
+		follow_production=1 if follow is None else cint(follow),
+		person_days=doc.get("labour_person_days") or ROUND_UP,
 		norms=[frappe._dict({k: r.get(k) for k in ("activity", "application_method", "basis", "man_days_per_unit",
 			"uom", "wm_activity")}) for r in doc.get("labour_norms") or [] if r.get("activity")],
 	)
@@ -65,8 +88,87 @@ def wm_installed() -> bool:
 	return "work_management" in frappe.get_installed_apps()
 
 
+def production_mode():
+	"""Production's Labour mode (Production Settings), with production's own default when never set."""
+	try:
+		from upande_production.production.logic import labour as production_labour
+
+		return production_labour.setting("labour_mode")
+	except Exception:
+		return None
+
+
+def production_sends() -> bool:
+	"""Whether production sends its own labour to WM: exactly its bridge's test (WM installed, mode Automatic)."""
+	try:
+		return bool(_bridge().active())
+	except Exception:
+		return False
+
+
 def wm_active(conf=None) -> bool:
-	return wm_installed() and bool((conf or settings()).enabled)
+	"""Whether crop nutrition sends its needs to WM now: WM installed, CNP's switch on, and (when following
+	production) production sending its own labour there."""
+	conf = conf or settings()
+	return wm_installed() and bool(conf.enabled) and (not conf.follow_production or production_sends())
+
+
+def gate_note(conf=None):
+	"""Why nothing is sent although WM is installed and CNP's switch is on: production keeps its labour itself."""
+	conf = conf or settings()
+	if wm_installed() and conf.enabled and conf.follow_production and not production_sends():
+		return _("{0}{1}: not sent").format(GATE_NOTE, production_mode() or _("not set"))
+	return None
+
+
+def rule(conf=None) -> dict:
+	"""The rule in force, for the Labour page."""
+	conf = conf or settings()
+	mode = production_mode()
+	sends = wm_active(conf)
+	if not wm_installed():
+		text = _("Work Management is not installed: the needs are kept in crop nutrition.")
+	elif not conf.enabled:
+		text = _("Sending to Work Management is off in crop nutrition's settings: the needs are kept here.")
+	elif conf.follow_production:
+		text = _("Following production's labour mode ({0}): {1}").format(mode or _("not set"),
+			_("the needs go to Work Management.") if sends else _("the needs are kept here, not sent."))
+	else:
+		text = _("Crop nutrition's own switch decides (production's labour mode, {0}, is not followed): the needs "
+			"go to Work Management.").format(mode or _("not set"))
+	return {"follow_production": bool(conf.follow_production), "production_mode": mode, "enabled": bool(conf.enabled),
+		"sends": sends, "text": text, "monthly_rounds": conf.monthly_rounds,
+		"round_week": conf.round_week if conf.monthly_rounds == ONE_WEEK else None,
+		"person_days": effective_rounding(conf)}
+
+
+# -- person-days ------------------------------------------------------------------------------------------------
+
+
+def decimals_note():
+	"""Why "Keep decimals" cannot be kept, or None: WM's planner must hold decimal person-days."""
+	if not wm_installed() or not frappe.db.exists("DocType", PLANNER):
+		return None
+	df = frappe.get_meta(PLANNER).get_field("person_days")
+	if df and df.fieldtype not in ("Float", "Currency", "Percent"):
+		return _("Keep decimals is not available: Work Management's planner keeps person-days as whole numbers "
+			"(its Mandays field is {0}).").format(df.fieldtype)
+	return None
+
+
+def effective_rounding(conf=None):
+	how = (conf or settings()).person_days
+	return ROUND_UP if how == KEEP_DECIMALS and decimals_note() else how
+
+
+def round_days(x, how=ROUND_UP) -> float:
+	"""Person-days as the setting has them. Pure: "Keep decimals" keeps two, as WM does."""
+	x = flt(x)
+	if how == KEEP_DECIMALS:
+		return flt(x, 2)
+	if how == ROUND_NEAREST:
+		return float(math.floor(x + 0.5 + 1e-9))
+	return float(math.ceil(x - 1e-9))
 
 
 def norm_for(norms, activity, method=None):
@@ -94,6 +196,20 @@ def window(frm=None, to=None, weeks=None):
 	frm = getdate(frm or today())
 	to = getdate(to) if to else add_days(frm, 7 * (weeks or settings().horizon_weeks) - 1)
 	return week_bounds(frm)[0], week_bounds(to)[1]
+
+
+def round_dates(month, how=ONE_WEEK, week=1, on=None):
+	"""The days a plan's month is planned over in WM. Whole month: the month. One week: Monday to Sunday of the
+	`week`th week whose Monday is in the month; when that week is over and the month is not, the current week."""
+	first, last = getdate(get_first_day(month)), getdate(get_last_day(month))
+	if how == WHOLE_MONTH:
+		return first, last
+	monday = getdate(add_days(first, (7 - first.weekday()) % 7 + 7 * (min(max(cint(week), 1), 4) - 1)))
+	sunday = getdate(add_days(monday, 6))
+	now = getdate(on or today())
+	if sunday < now <= last:
+		return week_bounds(now)
+	return monday, sunday
 
 
 def iso_label(d):
@@ -125,9 +241,11 @@ def _daily_target(norm):
 	return round(1 / per, 4) if per > 0 else 0
 
 
-def plan_needs(frm, to, norms, farm=None, block=None):
-	"""Fertiliser applications: one need per submitted Block Fertilizer Plan in a month overlapping frm..to."""
+def plan_needs(frm, to, norms, farm=None, block=None, conf=None):
+	"""Fertiliser applications: one need per submitted Block Fertilizer Plan in a month overlapping frm..to, dated
+	over the days the monthly-rounds setting gives (round_dates). The key stays the month."""
 	frm, to = getdate(frm), getdate(to)
+	conf = conf or frappe._dict(monthly_rounds=WHOLE_MONTH, round_week=1)
 	filters = {"docstatus": 1}
 	if farm:
 		filters["farm"] = farm
@@ -161,8 +279,9 @@ def plan_needs(frm, to, norms, farm=None, block=None):
 		qty = quantity(norm.basis, area=u.area_ha, trees=p.tree_count or u.plant_count, kg=p.total_kg_required)
 		if qty <= 0:
 			continue
+		days_from, days_to = round_dates(start, conf.monthly_rounds, conf.round_week)
 		out.append(_need(p.farm or u.farm, p.block, p.section or u.parent_production_unit, FERTILISER,
-			start.strftime("%Y-%m"), start, end, qty, norm,
+			start.strftime("%Y-%m"), days_from, days_to, qty, norm,
 			{"doctype": PLAN, "name": p.name, "label": p.fertilizer_product_name or p.name}, method))
 	return out
 
@@ -274,7 +393,7 @@ def merge(rows):
 
 def needs(frm, to, farm=None, block=None, conf=None):
 	conf = conf or settings()
-	return merge(plan_needs(frm, to, conf.norms, farm, block) + fertigation_needs(frm, to, conf.norms, farm, block))
+	return merge(plan_needs(frm, to, conf.norms, farm, block, conf) + fertigation_needs(frm, to, conf.norms, farm, block))
 
 
 # -- the ledger ---------------------------------------------------------------------------------------------------
@@ -322,6 +441,21 @@ def sync(frm=None, to=None, farm=None, block=None, push_to_wm=True) -> dict:
 		gone.append(doc)
 	out = {"window": [str(frm), str(to)], "needs": len(docs), "man_days": round(sum(flt(d.man_days) for d in docs), 2),
 		"dropped": len(gone), "sent": 0, "notes": []}
+	gated = push_to_wm and gate_note(conf)
+	if gated:
+		out["gated"] = gated
+		now = getdate(today())
+		for doc in docs + gone:
+			if getdate(doc.to_date) < now and not doc.wm_planner:
+				continue
+			note = gated + (_(" (planner {0} stays in Work Management as it is)").format(doc.wm_planner)
+				if doc.wm_planner else "")
+			if doc.wm_note != note:
+				doc.db_set("wm_note", note, update_modified=False)
+	elif push_to_wm and not wm_active(conf):
+		for doc in docs + gone:
+			if (doc.wm_note or "").startswith(GATE_NOTE):
+				doc.db_set("wm_note", None, update_modified=False)
 	if push_to_wm and wm_active(conf):
 		now = getdate(today())
 		for doc in docs + gone:
@@ -392,19 +526,25 @@ def upsert_planner(doc, conf=None):
 	target = getattr(doc, "_daily_target", 0) or (_daily_target(norm) if norm.get("man_days_per_unit") else 0)
 	task = task_for((norm.get("wm_activity") or doc.activity).strip(), doc.farm, doc.uom, target)
 	block = b.warehouse_for(doc.block)
+	conf = conf or settings()
+	dates = _planner_dates(doc)
 	if cur:
+		# in place: ends with the need and starts inside it (a planner made mid-period starts on that day)
+		in_place = getdate(cur.to_date) == getdate(doc.to_date) and getdate(doc.from_date) <= getdate(cur.from_date)
 		same = abs(flt(cur.quantity) - qty) < 1e-6 and cur.task == task and cur.block_section == block \
 			and cur.farm == doc.farm
 		if cur.workflow_state not in b.PLANNER_EDITABLE:
+			# past a request WM's dates are its own: only a different amount of work is worth a note
 			if same:
 				return cur.name, None
 			return cur.name, _("planner {0} is {1} for {2}; crop nutrition now needs {3}. Revise it in Work "
 				"Management.").format(cur.name, cur.workflow_state, flt(cur.quantity), qty)
+		same = same and (in_place or not dates)
 		if same and cur.workflow_state != "Rejected":
+			set_person_days(cur.name, conf)
 			return cur.name, None
-		start, end = cur.from_date, cur.to_date
+		start, end = dates if dates and not in_place else (cur.from_date, cur.to_date)
 	else:
-		dates = _planner_dates(doc)
 		if not dates:
 			return None, _("this period is over; nothing was sent.")
 		start, end = dates
@@ -413,9 +553,22 @@ def upsert_planner(doc, conf=None):
 		to_date=str(end), plan=cur.name if cur else None, submit_now=1 if submit_now else None)
 	if out.get("error"):
 		raise b.WMError(TAG + str(out.error))
+	set_person_days(out.name, conf)
 	note = None if submit_now else _("planner {0} is a draft: somebody holding {1} must submit it for approval in "
 		"Work Management.").format(out.name, b.stage_role("planner_submit"))
 	return out.name, note
+
+
+def set_person_days(planner, conf=None):
+	"""Put the planner's person-days (WM: quantity / daily target) as the setting has them, while WM still treats
+	it as a request. WM recomputes them on each submit, so this runs after every one."""
+	p = frappe.db.get_value(PLANNER, planner, ["quantity", "daily_target", "person_days", "workflow_state"],
+		as_dict=True)
+	if not p or p.workflow_state not in _bridge().PLANNER_EDITABLE or flt(p.daily_target) <= 0:
+		return
+	want = round_days(flt(p.quantity) / flt(p.daily_target), effective_rounding(conf))
+	if abs(flt(p.person_days) - want) > 1e-6:
+		frappe.db.set_value(PLANNER, planner, "person_days", want, update_modified=False)
 
 
 def drop_planner(doc, cur=None):
@@ -507,15 +660,18 @@ def summary(farm=None, frm=None, to=None) -> dict:
 		"paid_cost")
 	totals = dict.fromkeys(keys, 0.0)
 	by_activity, by_period = {}, {}
+	how = effective_rounding(conf)
 	for r in rows:
 		r.update(pull(r))
+		r.man_days_exact = flt(r.man_days)
+		r.man_days = round_days(r.man_days, how)
 		for bucket in (totals, by_activity.setdefault(r.activity, dict.fromkeys(keys, 0.0)),
 				by_period.setdefault(r.period, dict.fromkeys(keys, 0.0))):
 			for k in keys:
 				bucket[k] += flt(r.get(k))
 	return {
 		"window": [str(frm), str(to)], "wm_installed": wm_installed(), "wm_active": wm_active(conf),
-		"has_norms": bool(conf.norms), "totals": totals,
+		"rule": rule(conf), "has_norms": bool(conf.norms), "totals": totals,
 		"by_activity": [dict(v, activity=k) for k, v in sorted(by_activity.items())],
 		"by_period": [dict(v, period=k) for k, v in sorted(by_period.items())],
 		"rows": rows,
@@ -530,6 +686,7 @@ def wm_labour_demand(farm, period_from, period_to):
 	per WM activity in the shape of a master plan line ({task, work_qty, man_days, uom, ...}). The Task is found or
 	created under the farm's project so the line can be added; nothing else is written."""
 	conf = settings()
+	how = effective_rounding(conf)
 	out = {}
 	for n in needs(getdate(period_from), getdate(period_to), farm=farm, conf=conf):
 		start, end = max(getdate(n.from_date), getdate(period_from)), min(getdate(n.to_date), getdate(period_to))
@@ -539,7 +696,7 @@ def wm_labour_demand(farm, period_from, period_to):
 		row = out.setdefault(task, {"task": task, "task_subject": n.wm_activity, "work_qty": 0.0, "man_days": 0.0,
 			"uom": n.uom, "source": "Crop Nutrition", "detail": {}})
 		row["work_qty"] += flt(n.quantity)
-		row["man_days"] += flt(n.man_days)
+		row["man_days"] += round_days(n.man_days, how)
 		row["detail"][n.activity] = row["detail"].get(n.activity, 0) + 1
 	for row in out.values():
 		row["work_qty"], row["man_days"] = round(row["work_qty"], 4), round(row["man_days"], 4)

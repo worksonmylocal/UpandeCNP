@@ -20,7 +20,7 @@ const TH = "py-1.5 pr-3 text-left text-[11px] font-medium uppercase tracking-[0.
 const THR = `${TH} text-right`;
 const TD = "py-1.5 pr-3";
 const TDR = `${TD} text-right tabular-nums`;
-const days = (n: number | null | undefined) => trimQty(Math.round((Number(n) || 0) * 10) / 10);
+const days = (n: number | null | undefined) => trimQty(Math.round((Number(n) || 0) * 100) / 100);
 const money = (n: number | null | undefined) => qty(n, 0);
 
 /** "2026-W49" -> "Week 49, 2026"; "2026-12" -> "Dec 2026". */
@@ -148,7 +148,7 @@ export function Labour({ boot, farm, onFarm }: { boot: Boot; farm: string | null
     if (isError(r)) return toast.show(r.error, "error");
     setData(r);
     const res = r.result;
-    toast.show(res ? `${res.needs} needs synced, ${res.sent} in Work Management${res.notes.length ? `, ${res.notes.length} with a note` : ""}.` : "Labour sent.", "ok");
+    toast.show(res ? (res.gated ? `${res.needs} needs synced. ${res.gated}.` : `${res.needs} needs synced, ${res.sent} in Work Management${res.notes.length ? `, ${res.notes.length} with a note` : ""}.`) : "Labour sent.", "ok");
   };
 
   const t = data?.totals;
@@ -170,7 +170,7 @@ export function Labour({ boot, farm, onFarm }: { boot: Boot; farm: string | null
           <RefreshButton onClick={load} loading={loading} label="labour" />
           {boot.wm_installed && (
             <Button type="button" size="sm" disabled={sending || !data?.has_norms || !data?.wm_active} onClick={() => void send()}
-              title={data && !data.wm_active ? "Sending is off in Settings > Labour." : undefined}>
+              title={data && !data.wm_active ? data.rule.text : undefined}>
               <Send className="h-3.5 w-3.5" /> {sending ? "Sending…" : "Send labour to Work Management"}
             </Button>
           )}
@@ -179,8 +179,12 @@ export function Labour({ boot, farm, onFarm }: { boot: Boot; farm: string | null
     >
       {error && <p className="text-[13px] text-[var(--sd-data-red)]">{error}</p>}
       {data && !data.has_norms && <NoNorms canManage={boot.can_manage} />}
-      {data && wm && !data.wm_active && data.has_norms && (
-        <p className="text-[13px] text-[var(--sd-muted)]">Sending labour to Work Management is off (Settings &gt; Labour): the needs are kept here only.</p>
+      {data && wm && (
+        <p className="text-[13px] text-[var(--sd-muted)]" data-testid="labour-rule">
+          <span className="font-medium text-[var(--sd-ink)]">Rule in force:</span> {data.rule.text}{" "}
+          {data.rule.monthly_rounds === "One week" ? `Monthly rounds: week ${data.rule.round_week} of the month.` : "Monthly rounds: the whole month."}{" "}
+          Person-days: {data.rule.person_days.toLowerCase()}.
+        </p>
       )}
 
       <KpiGrid cols={wm ? 5 : 2}>
@@ -240,7 +244,7 @@ export function Labour({ boot, farm, onFarm }: { boot: Boot; farm: string | null
                       <td className={TD}><div className="font-medium">{r.block ?? "—"}</div>{r.section && <div className="text-[11.5px] text-[var(--sd-muted)]">{r.section}</div>}</td>
                       <td className={TD}>{r.activity}{r.method ? <span className="text-[var(--sd-muted)]"> · {r.method}</span> : null}</td>
                       <td className={TDR}>{trimQty(r.quantity)} <span className="text-[var(--sd-muted)]">{r.uom || r.basis || ""}</span></td>
-                      <td className={TDR}>{days(r.man_days)}</td>
+                      <td className={TDR} title={r.man_days_exact !== r.man_days ? `${trimQty(r.man_days_exact)} by the norm` : undefined}>{days(r.man_days)}</td>
                       {wm && (
                         <>
                           <td className={TD}>
